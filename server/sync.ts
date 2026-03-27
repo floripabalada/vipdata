@@ -161,13 +161,11 @@ async function fetchFromExternalApi(
     return { vendas: [], error: "Credenciais da API externa não configuradas (API_BASE_URL, API_UNIDADE_ID, API_HASH)" };
   }
 
-  // API espera formato DD/MM/YYYY
-  const formatForApi = (dateStr: string) => {
-    const [year, month, day] = dateStr.split("-");
-    return `${day}/${month}/${year}`;
-  };
-
-  const url = `${apiBaseUrl}?unidade=${apiUnidadeId}&inicio=${formatForApi(inicio)}&fim=${formatForApi(fim)}&hash=${apiHash}`;
+  // A API aceita datas no formato YYYY-MM-DD directamente
+  // Parâmetros: id (unidade), hash, inicio, fim
+  // Remove ? ou & do final da base URL para evitar duplicação
+  const baseClean = apiBaseUrl.replace(/[?&]+$/, "");
+  const url = `${baseClean}?id=${apiUnidadeId}&hash=${apiHash}&inicio=${inicio}&fim=${fim}`;
 
   try {
     const response = await fetch(url, {

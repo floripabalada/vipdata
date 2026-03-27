@@ -72,3 +72,9 @@
 - [x] Configuração de secrets: API_BASE_URL, API_UNIDADE_ID, API_HASH
 - [x] Página de Sincronização na UI com painel de controle
 - [x] Testes vitest para endpoints de sync
+
+## Correcção da API Externa
+- [x] Analisar formato real da resposta HTML da API franquiabv.com.br
+- [x] Corrigir construção da URL (parâmetros id/hash/inicio/fim)
+- [x] Corrigir parser (API retorna JSON válido, não HTML)
+- [x] Testar sincronização real com dados da API (207 itens retornados no teste)
