@@ -371,32 +371,14 @@ export async function syncVendas(
       )
     );
 
-  // Mover de staging para definitiva
-  await db.insert(vendasApiRaw).select(
-    db
-      .select({
-        sourceRunId: vendasApiRawTmp.sourceRunId,
-        vendaId: vendasApiRawTmp.vendaId,
-        vendaDataText: vendasApiRawTmp.vendaDataText,
-        vendaDataTs: vendasApiRawTmp.vendaDataTs,
-        produto: vendasApiRawTmp.produto,
-        valorBruto: vendasApiRawTmp.valorBruto,
-        valorLiquido: vendasApiRawTmp.valorLiquido,
-        formaPagamento: vendasApiRawTmp.formaPagamento,
-        convenio: vendasApiRawTmp.convenio,
-        colaboradorId: vendasApiRawTmp.colaboradorId,
-        colaborador: vendasApiRawTmp.colaborador,
-        colaboradorNome: vendasApiRawTmp.colaboradorNome,
-        caixaId: vendasApiRawTmp.caixaId,
-        caixaNome: vendasApiRawTmp.caixaNome,
-        clienteId: vendasApiRawTmp.clienteId,
-        clienteNome: vendasApiRawTmp.clienteNome,
-        telefone: vendasApiRawTmp.telefone,
-        orgId: vendasApiRawTmp.orgId,
-        unitId: vendasApiRawTmp.unitId,
-      })
-      .from(vendasApiRawTmp)
-  );
+  // Inserir directamente na tabela definitiva usando os records já em memória
+  // (evita INSERT SELECT que exige correspondência exacta de colunas/ordem)
+  for (let i = 0; i < records.length; i += BATCH_SIZE) {
+    await db.insert(vendasApiRaw).values(records.slice(i, i + BATCH_SIZE));
+  }
+
+  // Limpar tabela de staging após inserção bem-sucedida
+  await db.delete(vendasApiRawTmp).where(eq(vendasApiRawTmp.sourceRunId, sourceRunId));
 
   const insertedCount = records.length;
   const netChange = insertedCount - beforeCount;

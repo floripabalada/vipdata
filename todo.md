@@ -78,3 +78,6 @@
 - [x] Corrigir construção da URL (parâmetros id/hash/inicio/fim)
 - [x] Corrigir parser (API retorna JSON válido, não HTML)
 - [x] Testar sincronização real com dados da API (207 itens retornados no teste)
+
+## Correcção INSERT SELECT sync.ts
+- [x] Corrigir INSERT SELECT: substituído por INSERT directo com records em memória
