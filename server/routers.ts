@@ -18,6 +18,7 @@ import {
   createAuditLog, getAuditLog,
 } from "./db";
 import { TRPCError } from "@trpc/server";
+import { auditVendas, syncVendas, updateDimensoes, getSyncStats, getSyncHistory } from "./sync";
 
 export const appRouter = router({
   system: systemRouter,
@@ -418,7 +419,60 @@ export const appRouter = router({
       }),
   }),
 
-  // ─── AUDIT ──────────────────────────────────────────────────────────────
+  // ─── SYNC (integração API externa) ─────────────────────────────────────
+  sync: router({
+    // Dry-run: mostra o que seria sincronizado sem gravar
+    audit: protectedProcedure
+      .input(z.object({
+        inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Formato YYYY-MM-DD"),
+        fim: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Formato YYYY-MM-DD"),
+        unidadeId: z.string().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        return auditVendas(input.inicio, input.fim, input.unidadeId);
+      }),
+
+    // Executa a sincronização e grava no banco
+    execute: protectedProcedure
+      .input(z.object({
+        inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Formato YYYY-MM-DD"),
+        fim: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Formato YYYY-MM-DD"),
+        unidadeId: z.string().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        return syncVendas(input.inicio, input.fim, ctx.user.id, undefined, undefined, input.unidadeId);
+      }),
+
+    // Atualiza dimensões (clientes/colaboradores/produtos) a partir das vendas raw
+    updateDimensoes: protectedProcedure
+      .input(z.object({
+        inicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Formato YYYY-MM-DD"),
+        fim: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Formato YYYY-MM-DD"),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        return updateDimensoes(input.inicio, input.fim);
+      }),
+
+    // Estatísticas do banco (contagens)
+    stats: protectedProcedure
+      .query(async ({ ctx }) => {
+        if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        return getSyncStats();
+      }),
+
+    // Histórico de sincronizações
+    history: protectedProcedure
+      .input(z.object({ limit: z.number().optional() }).optional())
+      .query(async ({ ctx, input }) => {
+        if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        return getSyncHistory(input?.limit ?? 20);
+      }),
+  }),
+
+  // ─── AUDIT LOG ──────────────────────────────────────────────────────────────
   audit: router({
     list: protectedProcedure
       .input(z.object({ orgId: z.number().optional(), limit: z.number().optional() }).optional())

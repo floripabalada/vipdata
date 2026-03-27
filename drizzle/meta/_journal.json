@@ -15,6 +15,13 @@
       "when": 1774620141492,
       "tag": "0001_deep_james_howlett",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1774634762527,
+      "tag": "0002_silent_leper_queen",
+      "breakpoints": true
     }
   ]
 }

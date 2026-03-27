@@ -62,3 +62,13 @@
 - [x] Testes vitest para auth (logout, me, UNAUTHORIZED, FORBIDDEN)
 - [x] Testes para proteção de rotas (colaboradores, clientes, dashboard, serviços, relatórios, comissões)
 - [x] 13 testes passando
+
+## API de Integração de Dados
+- [x] Tabelas raw: vendas_api_raw, vendas_api_raw_tmp, dimensao_clientes, dimensao_colaboradores, dimensao_produtos
+- [x] Endpoint tRPC: sync.audit (dry-run sem gravar)
+- [x] Endpoint tRPC: sync.execute (sincroniza e grava no banco)
+- [x] Endpoint tRPC: sync.updateDimensoes (atualiza dimensões de clientes/colaboradores/produtos)
+- [x] Endpoint tRPC: sync.stats (contagem de registros no banco)
+- [x] Configuração de secrets: API_BASE_URL, API_UNIDADE_ID, API_HASH
+- [x] Página de Sincronização na UI com painel de controle
+- [x] Testes vitest para endpoints de sync

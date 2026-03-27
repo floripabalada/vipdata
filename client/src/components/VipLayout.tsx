@@ -35,6 +35,7 @@ import {
   LayoutDashboard,
   LogOut,
   Package,
+  RefreshCw,
   Settings,
   Sparkles,
   UserCheck,
@@ -70,6 +71,7 @@ const navGroups = [
   {
     label: "Configuração",
     items: [
+      { title: "Sincronização", url: "/sincronizacao", icon: RefreshCw },
       { title: "Administração", url: "/administracao", icon: Settings },
     ],
   },

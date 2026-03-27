@@ -245,3 +245,131 @@ export const auditLog = mysqlTable("audit_log", {
 });
 
 export type AuditLog = typeof auditLog.$inferSelect;
+
+// ─── INTEGRAÇÃO: VENDAS RAW (staging + definitiva) ────────────────────────
+// Tabela definitiva: recebe dados processados da API externa
+export const vendasApiRaw = mysqlTable("vendas_api_raw", {
+  id: int("id").autoincrement().primaryKey(),
+  sourceRunId: varchar("sourceRunId", { length: 64 }),
+  vendaId: varchar("vendaId", { length: 100 }).notNull(),
+  vendaDataText: varchar("vendaDataText", { length: 50 }),
+  vendaDataTs: timestamp("vendaDataTs"),
+  produto: varchar("produto", { length: 255 }),
+  valorBruto: decimal("valorBruto", { precision: 12, scale: 2 }),
+  valorLiquido: decimal("valorLiquido", { precision: 12, scale: 2 }),
+  formaPagamento: varchar("formaPagamento", { length: 100 }),
+  convenio: varchar("convenio", { length: 100 }),
+  colaboradorId: varchar("colaboradorId", { length: 100 }),
+  colaborador: varchar("colaborador", { length: 255 }),
+  colaboradorNome: varchar("colaboradorNome", { length: 255 }),
+  caixaId: varchar("caixaId", { length: 100 }),
+  caixaNome: varchar("caixaNome", { length: 255 }),
+  clienteId: varchar("clienteId", { length: 100 }),
+  clienteNome: varchar("clienteNome", { length: 255 }),
+  telefone: varchar("telefone", { length: 30 }),
+  orgId: int("orgId"),
+  unitId: int("unitId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type VendaApiRaw = typeof vendasApiRaw.$inferSelect;
+
+// Tabela de staging temporária (limpa a cada sync)
+export const vendasApiRawTmp = mysqlTable("vendas_api_raw_tmp", {
+  id: int("id").autoincrement().primaryKey(),
+  sourceRunId: varchar("sourceRunId", { length: 64 }),
+  vendaId: varchar("vendaId", { length: 100 }).notNull(),
+  vendaDataText: varchar("vendaDataText", { length: 50 }),
+  vendaDataTs: timestamp("vendaDataTs"),
+  produto: varchar("produto", { length: 255 }),
+  valorBruto: decimal("valorBruto", { precision: 12, scale: 2 }),
+  valorLiquido: decimal("valorLiquido", { precision: 12, scale: 2 }),
+  formaPagamento: varchar("formaPagamento", { length: 100 }),
+  convenio: varchar("convenio", { length: 100 }),
+  colaboradorId: varchar("colaboradorId", { length: 100 }),
+  colaborador: varchar("colaborador", { length: 255 }),
+  colaboradorNome: varchar("colaboradorNome", { length: 255 }),
+  caixaId: varchar("caixaId", { length: 100 }),
+  caixaNome: varchar("caixaNome", { length: 255 }),
+  clienteId: varchar("clienteId", { length: 100 }),
+  clienteNome: varchar("clienteNome", { length: 255 }),
+  telefone: varchar("telefone", { length: 30 }),
+  orgId: int("orgId"),
+  unitId: int("unitId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type VendaApiRawTmp = typeof vendasApiRawTmp.$inferSelect;
+
+// ─── INTEGRAÇÃO: DIMENSÕES ────────────────────────────────────────────────
+// Dimensão de clientes (extraída das vendas raw)
+export const dimensaoClientes = mysqlTable("dimensao_clientes", {
+  id: int("id").autoincrement().primaryKey(),
+  clienteId: varchar("clienteId", { length: 100 }).notNull().unique(),
+  clienteNome: varchar("clienteNome", { length: 255 }),
+  telefone: varchar("telefone", { length: 30 }),
+  orgId: int("orgId"),
+  unitId: int("unitId"),
+  primeiraVenda: timestamp("primeiraVenda"),
+  ultimaVenda: timestamp("ultimaVenda"),
+  totalVisitas: int("totalVisitas").default(0),
+  totalGasto: decimal("totalGasto", { precision: 12, scale: 2 }).default("0"),
+  ativo: boolean("ativo").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type DimensaoCliente = typeof dimensaoClientes.$inferSelect;
+
+// Dimensão de colaboradores (extraída das vendas raw)
+export const dimensaoColaboradores = mysqlTable("dimensao_colaboradores", {
+  id: int("id").autoincrement().primaryKey(),
+  colaboradorId: varchar("colaboradorId", { length: 100 }).notNull().unique(),
+  colaboradorNome: varchar("colaboradorNome", { length: 255 }),
+  tipoColaborador: mysqlEnum("tipoColaborador", ["barbeiro", "recepcao", "nenhum"]).default("nenhum").notNull(),
+  orgId: int("orgId"),
+  unitId: int("unitId"),
+  ativo: boolean("ativo").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type DimensaoColaborador = typeof dimensaoColaboradores.$inferSelect;
+
+// Dimensão de produtos/serviços (extraída das vendas raw)
+export const dimensaoProdutos = mysqlTable("dimensao_produtos", {
+  id: int("id").autoincrement().primaryKey(),
+  produto: varchar("produto", { length: 255 }).notNull().unique(),
+  orgId: int("orgId"),
+  unitId: int("unitId"),
+  totalVendas: int("totalVendas").default(0),
+  totalFaturamento: decimal("totalFaturamento", { precision: 12, scale: 2 }).default("0"),
+  ativo: boolean("ativo").default(true).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type DimensaoProduto = typeof dimensaoProdutos.$inferSelect;
+
+// ─── INTEGRAÇÃO: LOG DE SINCRONIZAÇÕES ───────────────────────────────────
+export const syncLog = mysqlTable("sync_log", {
+  id: int("id").autoincrement().primaryKey(),
+  mode: mysqlEnum("mode", ["audit", "execute"]).notNull(),
+  status: mysqlEnum("status", ["success", "error", "partial"]).default("success").notNull(),
+  periodoInicio: date("periodoInicio").notNull(),
+  periodoFim: date("periodoFim").notNull(),
+  fetchedCount: int("fetchedCount").default(0),
+  insertedCount: int("insertedCount").default(0),
+  deletedCount: int("deletedCount").default(0),
+  netChange: int("netChange").default(0),
+  errorMessage: text("errorMessage"),
+  sourceRunId: varchar("sourceRunId", { length: 64 }),
+  durationMs: int("durationMs"),
+  userId: int("userId"),
+  orgId: int("orgId"),
+  unitId: int("unitId"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type SyncLog = typeof syncLog.$inferSelect;
+export type InsertSyncLog = typeof syncLog.$inferInsert;
