@@ -92,3 +92,6 @@
 - [x] Comissões: cálculo automático a partir das vendas raw
 - [x] Serviços: lista de produtos únicos com faturamento
 - [x] Calendário: dias trabalhados por colaborador
+
+## Correcção RangeError: Invalid time value
+- [x] Corrigir toDateEnd no db.ts: hora 26h inválida substituída por cálculo correcto (dia+1 02:59 UTC = 23:59 BRT)

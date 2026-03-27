@@ -20,10 +20,15 @@ export async function getDb() {
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────
 
-/** Converte string YYYY-MM-DD para Date UTC início do dia em BRT (UTC-3) */
+/** Converte string YYYY-MM-DD para Date UTC início do dia em BRT (UTC-3 = 00:00 BRT = 03:00 UTC) */
 function toDateStart(d: string) { return new Date(`${d}T03:00:00.000Z`); }
-/** Converte string YYYY-MM-DD para Date UTC fim do dia em BRT (UTC-3) */
-function toDateEnd(d: string) { return new Date(`${d}T26:59:59.000Z`); }
+/** Converte string YYYY-MM-DD para Date UTC fim do dia em BRT (UTC-3 = 23:59 BRT = 02:59 UTC dia seguinte) */
+function toDateEnd(d: string) {
+  const dt = new Date(`${d}T00:00:00.000Z`);
+  dt.setUTCDate(dt.getUTCDate() + 1);
+  dt.setUTCHours(2, 59, 59, 999);
+  return dt;
+}
 
 // ─── USERS ────────────────────────────────────────────────────────────────
 
