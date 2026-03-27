@@ -81,7 +81,7 @@ function NovaFolgaDialog({ open, onClose, onSuccess, colaboradores }: { open: bo
             <Label>Colaborador *</Label>
             <select {...register("colaboradorId", { required: true })} className="w-full mt-1 h-9 rounded-md border border-input bg-background px-3 text-sm">
               <option value="">Selecione...</option>
-              {colaboradores.map((c: any) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                          {colaboradores.map((c: any) => <option key={c.id} value={c.id}>{String(c.colaboradorNome ?? c.nome ?? "").replace(/_/g, " ")}</option>)}
             </select>
           </div>
           <div>
@@ -177,11 +177,11 @@ export default function Colaboradores() {
                   <CardContent className="p-4">
                     <div className="flex items-start gap-3">
                       <div className="h-10 w-10 rounded-full bg-primary/15 flex items-center justify-center text-primary font-bold text-sm shrink-0">
-                        {c.nome[0]?.toUpperCase()}
+                        {String(c.colaboradorNome ?? c.nome ?? "?")[0]?.toUpperCase()}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-sm truncate">{c.nome}</p>
-                        <p className="text-xs text-muted-foreground">{TIPO_LABELS[c.tipo] ?? c.tipo}</p>
+                        <p className="font-semibold text-sm truncate">{String(c.colaboradorNome ?? c.nome ?? "").replace(/_/g, " ")}</p>
+                        <p className="text-xs text-muted-foreground">{TIPO_LABELS[c.tipoColaborador ?? c.tipo] ?? (c.tipoColaborador ?? c.tipo ?? "Colaborador")}</p>
                         {c.email && <p className="text-xs text-muted-foreground truncate mt-0.5">{c.email}</p>}
                         {c.telefone && <p className="text-xs text-muted-foreground">{c.telefone}</p>}
                       </div>
@@ -237,9 +237,9 @@ export default function Colaboradores() {
                         <TableCell>
                           <div className="flex items-center gap-2">
                             <div className="h-7 w-7 rounded-full bg-primary/15 flex items-center justify-center text-primary text-xs font-bold">
-                              {(c.nome ?? "?")[0]?.toUpperCase()}
+                              {String(c.colaboradorNome ?? c.nome ?? "?")[0]?.toUpperCase()}
                             </div>
-                            <span className="font-medium text-sm">{c.nome ?? `ID ${c.colaboradorId}`}</span>
+                            <span className="font-medium text-sm">{String(c.colaboradorNome ?? c.nome ?? `ID ${c.colaboradorId}`).replace(/_/g, " ")}</span>
                           </div>
                         </TableCell>
                         <TableCell className="text-right font-semibold text-primary text-sm">{formatCurrency(Number(c.faturamento))}</TableCell>

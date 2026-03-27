@@ -84,7 +84,7 @@ export default function Administracao() {
   const { data: units, refetch: refetchUnits } = trpc.units.list.useQuery();
   const { data: users } = trpc.users.list.useQuery(undefined, { enabled: user?.role === "admin" });
   const { data: profiles } = trpc.users.profiles.useQuery(undefined, { enabled: user?.role === "admin" });
-  const { data: auditLogs } = trpc.audit.list.useQuery({ limit: 50 }, { enabled: user?.role === "admin" });
+  const { data: auditLogs } = trpc.audit.log.useQuery({ limit: 50 }, { enabled: user?.role === "admin" });
 
   if (user?.role !== "admin") {
     return (

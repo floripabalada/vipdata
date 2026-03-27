@@ -81,3 +81,14 @@
 
 ## Correcção INSERT SELECT sync.ts
 - [x] Corrigir INSERT SELECT: substituído por INSERT directo com records em memória
+
+## Reconexão dos Módulos com Dados Reais (vendas_api_raw)
+- [x] Dashboard: KPIs, faturamento diário, ranking colaboradores
+- [x] Dashboard Mensal: evolução mensal, comparativo, top colaboradores
+- [x] Clientes: lista, stats, retenção, churn, coorte
+- [x] Faturamento: drill-down por período/colaborador/produto
+- [x] Relatórios: semanais e mensais com dados reais
+- [x] Colaboradores: desempenho individual, ranking, atendimentos
+- [x] Comissões: cálculo automático a partir das vendas raw
+- [x] Serviços: lista de produtos únicos com faturamento
+- [x] Calendário: dias trabalhados por colaborador

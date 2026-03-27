@@ -35,7 +35,7 @@ function NovaRegraDialog({ open, onClose, onSuccess, colaboradores }: { open: bo
             <Label>Colaborador *</Label>
             <select {...register("colaboradorId", { required: true })} className="w-full mt-1 h-9 rounded-md border border-input bg-background px-3 text-sm">
               <option value="">Selecione...</option>
-              {colaboradores.map((c: any) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+              {colaboradores.map((c: any) => <option key={c.id} value={c.id}>{String(c.colaboradorNome ?? c.nome ?? "").replace(/_/g, " ")}</option>)}
             </select>
           </div>
           <div>
@@ -72,7 +72,7 @@ function NovaRegraDialog({ open, onClose, onSuccess, colaboradores }: { open: bo
 
 function LancarComissaoDialog({ open, onClose, onSuccess, colaboradores }: { open: boolean; onClose: () => void; onSuccess: () => void; colaboradores: any[] }) {
   const { register, handleSubmit, reset } = useForm<{ colaboradorId: string; periodo: string; faturamentoBruto: string; valorComissao: string; bonus: string }>();
-  const calcular = trpc.comissoes.calcular.useMutation({
+  const calcular = trpc.comissoes.salvar.useMutation({
     onSuccess: () => { toast.success("Comissão lançada!"); reset(); onSuccess(); onClose(); },
     onError: () => toast.error("Erro ao lançar comissão"),
   });
@@ -85,7 +85,7 @@ function LancarComissaoDialog({ open, onClose, onSuccess, colaboradores }: { ope
             <Label>Colaborador *</Label>
             <select {...register("colaboradorId", { required: true })} className="w-full mt-1 h-9 rounded-md border border-input bg-background px-3 text-sm">
               <option value="">Selecione...</option>
-              {colaboradores.map((c: any) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+              {colaboradores.map((c: any) => <option key={c.id} value={c.id}>{String(c.colaboradorNome ?? c.nome ?? "").replace(/_/g, " ")}</option>)}
             </select>
           </div>
           <div>
@@ -219,9 +219,9 @@ export default function Comissoes() {
                           <TableCell>
                             <div className="flex items-center gap-2">
                               <div className="h-7 w-7 rounded-full bg-primary/15 flex items-center justify-center text-primary text-xs font-bold">
-                                {(col?.nome ?? "?")[0]?.toUpperCase()}
+                                {String(col?.colaboradorNome ?? col?.nome ?? "?")[0]?.toUpperCase()}
                               </div>
-                              <span className="font-medium text-sm">{col?.nome ?? `ID ${c.colaboradorId}`}</span>
+                              <span className="font-medium text-sm">{String(col?.colaboradorNome ?? col?.nome ?? `ID ${c.colaboradorId}`).replace(/_/g, " ")}</span>
                             </div>
                           </TableCell>
                           <TableCell className="text-sm text-muted-foreground">{c.periodo}</TableCell>

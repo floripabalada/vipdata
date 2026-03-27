@@ -156,9 +156,9 @@ export default function DashboardMensal() {
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <div className="h-7 w-7 rounded-full bg-primary/15 flex items-center justify-center text-primary text-xs font-bold">
-                          {(c.nome ?? "?")[0]?.toUpperCase()}
+                          {String(c.colaboradorNome ?? c.nome ?? "?")[0]?.toUpperCase()}
                         </div>
-                        <span className="font-medium text-sm">{c.nome ?? `ID ${c.colaboradorId}`}</span>
+                        <span className="font-medium text-sm">{String(c.colaboradorNome ?? c.nome ?? `ID ${c.colaboradorId}`).replace(/_/g, " ")}</span>
                         {i === 0 && <Badge className="badge-warning text-xs px-1.5 py-0">Top</Badge>}
                       </div>
                     </TableCell>

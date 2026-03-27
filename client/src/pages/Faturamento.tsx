@@ -68,19 +68,19 @@ function NovaVendaDialog({ open, onClose, onSuccess, colaboradores, servicos }: 
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader><DialogTitle>Registrar Venda</DialogTitle></DialogHeader>
-        <form onSubmit={handleSubmit(d => criar.mutate({ colaboradorId: d.colaboradorId ? Number(d.colaboradorId) : undefined, servicoId: d.servicoId ? Number(d.servicoId) : undefined, valor: d.valor, dataVenda: d.dataVenda, observacao: d.observacao }))} className="space-y-4">
+        <form onSubmit={handleSubmit(d => criar.mutate({ servicoId: d.servicoId ? Number(d.servicoId) : undefined, valor: d.valor, dataVenda: d.dataVenda, observacao: d.observacao }))} className="space-y-4">
           <div>
             <Label>Colaborador</Label>
             <select {...register("colaboradorId")} className="w-full mt-1 h-9 rounded-md border border-input bg-background px-3 text-sm">
               <option value="">Selecione...</option>
-              {colaboradores.map((c: any) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+              {colaboradores.map((c: any) => <option key={c.id} value={c.id}>{String(c.colaboradorNome ?? c.nome ?? "").replace(/_/g, " ")}</option>)}
             </select>
           </div>
           <div>
             <Label>Serviço</Label>
             <select {...register("servicoId")} className="w-full mt-1 h-9 rounded-md border border-input bg-background px-3 text-sm">
               <option value="">Selecione...</option>
-              {servicos.map((s: any) => <option key={s.id} value={s.id}>{s.nome} — {formatCurrency(Number(s.preco))}</option>)}
+              {servicos.map((s: any) => <option key={s.id} value={s.id}>{s.produto ?? s.nome ?? "Serviço"}</option>)}
             </select>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -213,9 +213,9 @@ export default function Faturamento() {
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <div className="h-7 w-7 rounded-full bg-primary/15 flex items-center justify-center text-primary text-xs font-bold">
-                          {(c.nome ?? "?")[0]?.toUpperCase()}
+                          {String(c.colaboradorNome ?? c.nome ?? "?")[0]?.toUpperCase()}
                         </div>
-                        <span className="font-medium text-sm">{c.nome ?? `ID ${c.colaboradorId}`}</span>
+                        <span className="font-medium text-sm">{String(c.colaboradorNome ?? c.nome ?? `ID ${c.colaboradorId}`).replace(/_/g, " ")}</span>
                       </div>
                     </TableCell>
                     <TableCell className="text-right font-semibold text-primary text-sm">{formatCurrency(Number(c.faturamento))}</TableCell>
@@ -252,10 +252,10 @@ export default function Faturamento() {
               <TableBody>
                 {vendas.slice(0, 20).map((v: any) => (
                   <TableRow key={v.id} className="border-border hover:bg-muted/30">
-                    <TableCell className="text-sm text-muted-foreground">{new Date(v.dataVenda).toLocaleDateString("pt-BR")}</TableCell>
-                    <TableCell className="text-sm">ID {v.colaboradorId ?? "—"}</TableCell>
-                    <TableCell className="text-right text-sm font-semibold text-primary">{formatCurrency(Number(v.valor))}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{v.observacao ?? "—"}</TableCell>
+                    <TableCell className="text-sm text-muted-foreground">{v.vendaDataText ?? (v.dataVenda ? new Date(v.dataVenda).toLocaleDateString("pt-BR") : "—")}</TableCell>
+                    <TableCell className="text-sm">{String(v.colaboradorNome ?? v.colaboradorId ?? "—").replace(/_/g, " ")}</TableCell>
+                    <TableCell className="text-right text-sm font-semibold text-primary">{formatCurrency(Number(v.valorBruto ?? v.valor ?? 0))}</TableCell>
+                    <TableCell className="text-sm text-muted-foreground">{v.produto ?? v.observacao ?? "—"}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

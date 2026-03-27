@@ -82,7 +82,7 @@ export default function Dashboard() {
   const colaboradorData = useMemo(() => {
     if (!porColaborador) return [];
     return porColaborador.slice(0, 8).map((c: any) => ({
-      nome: c.nome ?? `Colaborador ${c.colaboradorId}`,
+      nome: String(c.colaboradorNome ?? c.nome ?? `Colab ${c.colaboradorId}`).replace(/_/g, " ").split(" ")[0],
       Faturamento: Number(c.faturamento),
       Atendimentos: Number(c.atendimentos),
     }));
