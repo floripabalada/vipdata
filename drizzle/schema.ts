@@ -1,17 +1,20 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import {
+  boolean,
+  decimal,
+  int,
+  mysqlEnum,
+  mysqlTable,
+  text,
+  timestamp,
+  varchar,
+  date,
+  json,
+  float,
+} from "drizzle-orm/mysql-core";
 
-/**
- * Core user table backing auth flow.
- * Extend this file with additional tables as your product grows.
- * Columns use camelCase to match both database fields and generated types.
- */
+// ─── USERS (Manus OAuth) ───────────────────────────────────────────────────
 export const users = mysqlTable("users", {
-  /**
-   * Surrogate primary key. Auto-incremented numeric value managed by the database.
-   * Use this for relations between tables.
-   */
   id: int("id").autoincrement().primaryKey(),
-  /** Manus OAuth identifier (openId) returned from the OAuth callback. Unique per user. */
   openId: varchar("openId", { length: 64 }).notNull().unique(),
   name: text("name"),
   email: varchar("email", { length: 320 }),
@@ -25,4 +28,220 @@ export const users = mysqlTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
-// TODO: Add your tables here
+// ─── ORGS ─────────────────────────────────────────────────────────────────
+export const orgs = mysqlTable("orgs", {
+  id: int("id").autoincrement().primaryKey(),
+  nome: varchar("nome", { length: 255 }).notNull(),
+  status: mysqlEnum("status", ["active", "inactive"]).default("active").notNull(),
+  tenantKey: varchar("tenantKey", { length: 100 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Org = typeof orgs.$inferSelect;
+
+// ─── UNITS ────────────────────────────────────────────────────────────────
+export const units = mysqlTable("units", {
+  id: int("id").autoincrement().primaryKey(),
+  nome: varchar("nome", { length: 255 }).notNull(),
+  orgId: int("orgId").notNull(),
+  status: mysqlEnum("status", ["active", "inactive"]).default("active").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Unit = typeof units.$inferSelect;
+
+// ─── USER PROFILES ────────────────────────────────────────────────────────
+export const userProfiles = mysqlTable("user_profiles", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().unique(),
+  displayName: varchar("displayName", { length: 255 }).notNull(),
+  roleBase: mysqlEnum("roleBase", [
+    "master",
+    "org_admin",
+    "unit_manager",
+    "team_lead",
+    "colaborador",
+  ])
+    .default("colaborador")
+    .notNull(),
+  orgId: int("orgId"),
+  unitId: int("unitId"),
+  colaboradorId: int("colaboradorId"),
+  loginAlias: varchar("loginAlias", { length: 100 }),
+  isActive: boolean("isActive").default(true).notNull(),
+  preferredLanguage: varchar("preferredLanguage", { length: 10 }).default("pt-BR"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type UserProfile = typeof userProfiles.$inferSelect;
+
+// ─── COLABORADORES ────────────────────────────────────────────────────────
+export const colaboradores = mysqlTable("colaboradores", {
+  id: int("id").autoincrement().primaryKey(),
+  nome: varchar("nome", { length: 255 }).notNull(),
+  tipo: mysqlEnum("tipo", ["barbeiro", "recepcao", "gerente"]).default("barbeiro").notNull(),
+  unitId: int("unitId"),
+  orgId: int("orgId"),
+  ativo: boolean("ativo").default(true).notNull(),
+  email: varchar("email", { length: 320 }),
+  telefone: varchar("telefone", { length: 20 }),
+  dataAdmissao: date("dataAdmissao"),
+  fotoUrl: text("fotoUrl"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Colaborador = typeof colaboradores.$inferSelect;
+
+// ─── SERVIÇOS ─────────────────────────────────────────────────────────────
+export const servicos = mysqlTable("servicos", {
+  id: int("id").autoincrement().primaryKey(),
+  nome: varchar("nome", { length: 255 }).notNull(),
+  categoria: varchar("categoria", { length: 100 }),
+  preco: decimal("preco", { precision: 10, scale: 2 }).notNull(),
+  duracaoMinutos: int("duracaoMinutos").default(30),
+  ativo: boolean("ativo").default(true).notNull(),
+  orgId: int("orgId"),
+  unitId: int("unitId"),
+  descricao: text("descricao"),
+  isExtra: boolean("isExtra").default(false).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Servico = typeof servicos.$inferSelect;
+
+// ─── CLIENTES ─────────────────────────────────────────────────────────────
+export const clientes = mysqlTable("clientes", {
+  id: int("id").autoincrement().primaryKey(),
+  nome: varchar("nome", { length: 255 }).notNull(),
+  telefone: varchar("telefone", { length: 20 }),
+  email: varchar("email", { length: 320 }),
+  orgId: int("orgId"),
+  unitId: int("unitId"),
+  primeiraVisita: date("primeiraVisita"),
+  ultimaVisita: date("ultimaVisita"),
+  totalVisitas: int("totalVisitas").default(0),
+  totalGasto: decimal("totalGasto", { precision: 12, scale: 2 }).default("0"),
+  status: mysqlEnum("status", ["ativo", "em_risco", "perdido", "novo"]).default("novo").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Cliente = typeof clientes.$inferSelect;
+
+// ─── VENDAS ───────────────────────────────────────────────────────────────
+export const vendas = mysqlTable("vendas", {
+  id: int("id").autoincrement().primaryKey(),
+  clienteId: int("clienteId"),
+  colaboradorId: int("colaboradorId"),
+  servicoId: int("servicoId"),
+  orgId: int("orgId"),
+  unitId: int("unitId"),
+  valor: decimal("valor", { precision: 10, scale: 2 }).notNull(),
+  dataVenda: date("dataVenda").notNull(),
+  isExtra: boolean("isExtra").default(false).notNull(),
+  observacao: text("observacao"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Venda = typeof vendas.$inferSelect;
+
+// ─── REGRAS DE COMISSÃO ───────────────────────────────────────────────────
+export const regrasComissao = mysqlTable("regras_comissao", {
+  id: int("id").autoincrement().primaryKey(),
+  colaboradorId: int("colaboradorId").notNull(),
+  orgId: int("orgId"),
+  unitId: int("unitId"),
+  tipoCalculo: mysqlEnum("tipoCalculo", ["percentual", "fixo", "escalonado"]).default("percentual").notNull(),
+  percentual: decimal("percentual", { precision: 5, scale: 2 }),
+  valorFixo: decimal("valorFixo", { precision: 10, scale: 2 }),
+  metaMinima: decimal("metaMinima", { precision: 10, scale: 2 }),
+  ativo: boolean("ativo").default(true).notNull(),
+  descricao: text("descricao"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type RegraComissao = typeof regrasComissao.$inferSelect;
+
+// ─── COMISSÕES CALCULADAS ─────────────────────────────────────────────────
+export const comissoes = mysqlTable("comissoes", {
+  id: int("id").autoincrement().primaryKey(),
+  colaboradorId: int("colaboradorId").notNull(),
+  orgId: int("orgId"),
+  unitId: int("unitId"),
+  periodo: varchar("periodo", { length: 7 }).notNull(), // YYYY-MM
+  faturamentoBruto: decimal("faturamentoBruto", { precision: 12, scale: 2 }).default("0"),
+  valorComissao: decimal("valorComissao", { precision: 12, scale: 2 }).default("0"),
+  bonus: decimal("bonus", { precision: 12, scale: 2 }).default("0"),
+  status: mysqlEnum("status", ["pendente", "aprovado", "pago"]).default("pendente").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type Comissao = typeof comissoes.$inferSelect;
+
+// ─── FOLGAS ───────────────────────────────────────────────────────────────
+export const folgas = mysqlTable("folgas", {
+  id: int("id").autoincrement().primaryKey(),
+  colaboradorId: int("colaboradorId").notNull(),
+  data: date("data").notNull(),
+  tipo: mysqlEnum("tipo", ["folga_fixa", "folga_avulsa", "ferias", "falta"]).default("folga_avulsa").notNull(),
+  observacao: text("observacao"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Folga = typeof folgas.$inferSelect;
+
+// ─── FERIADOS ─────────────────────────────────────────────────────────────
+export const feriados = mysqlTable("feriados", {
+  id: int("id").autoincrement().primaryKey(),
+  nome: varchar("nome", { length: 255 }).notNull(),
+  data: date("data").notNull(),
+  tipo: mysqlEnum("tipo", ["nacional", "estadual", "municipal", "customizado"]).default("nacional").notNull(),
+  orgId: int("orgId"),
+  unitId: int("unitId"),
+  recorrente: boolean("recorrente").default(false).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type Feriado = typeof feriados.$inferSelect;
+
+// ─── RELATÓRIOS SEMANAIS ──────────────────────────────────────────────────
+export const relatoriosSemanais = mysqlTable("relatorios_semanais", {
+  id: int("id").autoincrement().primaryKey(),
+  orgId: int("orgId"),
+  unitId: int("unitId"),
+  semanaInicio: date("semanaInicio").notNull(),
+  semanaFim: date("semanaFim").notNull(),
+  faturamentoTotal: decimal("faturamentoTotal", { precision: 12, scale: 2 }).default("0"),
+  atendimentosTotal: int("atendimentosTotal").default(0),
+  clientesNovos: int("clientesNovos").default(0),
+  ticketMedio: decimal("ticketMedio", { precision: 10, scale: 2 }).default("0"),
+  comentarios: text("comentarios"),
+  dadosJson: json("dadosJson"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type RelatorioSemanal = typeof relatoriosSemanais.$inferSelect;
+
+// ─── AUDIT LOG ────────────────────────────────────────────────────────────
+export const auditLog = mysqlTable("audit_log", {
+  id: int("id").autoincrement().primaryKey(),
+  actorUserId: int("actorUserId"),
+  action: varchar("action", { length: 100 }).notNull(),
+  entity: varchar("entity", { length: 100 }).notNull(),
+  entityId: varchar("entityId", { length: 100 }),
+  orgId: int("orgId"),
+  unitId: int("unitId"),
+  diff: json("diff"),
+  meta: json("meta"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type AuditLog = typeof auditLog.$inferSelect;

@@ -1,28 +1,432 @@
 import { COOKIE_NAME } from "@shared/const";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, router } from "./_core/trpc";
+import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
+import { z } from "zod";
+import {
+  getAllUsers, getAllUserProfiles, getUserProfile, upsertUserProfile,
+  getAllOrgs, createOrg, updateOrg,
+  getAllUnits, createUnit, updateUnit,
+  getColaboradores, getColaboradorById, createColaborador, updateColaborador,
+  getServicos, createServico, updateServico, deleteServico,
+  getClientes, getClienteStats, createCliente, updateCliente,
+  getVendas, getDashboardKpis, getFaturamentoDiario, getFaturamentoPorColaborador, createVenda,
+  getRegrasComissao, createRegraComissao, updateRegraComissao, getComissoes, upsertComissao,
+  getFolgas, createFolga, deleteFolga,
+  getFeriados, createFeriado, deleteFeriado,
+  getRelatoriosSemanais, createRelatorioSemanal, updateRelatorioSemanal,
+  createAuditLog, getAuditLog,
+} from "./db";
+import { TRPCError } from "@trpc/server";
 
 export const appRouter = router({
-    // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
   system: systemRouter,
+
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
     logout: publicProcedure.mutation(({ ctx }) => {
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
-      return {
-        success: true,
-      } as const;
+      return { success: true } as const;
     }),
   }),
 
-  // TODO: add feature routers here, e.g.
-  // todo: router({
-  //   list: protectedProcedure.query(({ ctx }) =>
-  //     db.getUserTodos(ctx.user.id)
-  //   ),
-  // }),
+  // ─── USERS & PROFILES ───────────────────────────────────────────────────
+  users: router({
+    list: protectedProcedure.query(async ({ ctx }) => {
+      if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+      return getAllUsers();
+    }),
+    profiles: protectedProcedure.query(async ({ ctx }) => {
+      if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+      return getAllUserProfiles();
+    }),
+    myProfile: protectedProcedure.query(async ({ ctx }) => {
+      return getUserProfile(ctx.user.id);
+    }),
+    upsertProfile: protectedProcedure
+      .input(z.object({
+        displayName: z.string().min(1),
+        roleBase: z.enum(["master", "org_admin", "unit_manager", "team_lead", "colaborador"]).optional(),
+        orgId: z.number().optional(),
+        unitId: z.number().optional(),
+        colaboradorId: z.number().optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        await upsertUserProfile({
+          userId: ctx.user.id,
+          displayName: input.displayName,
+          roleBase: input.roleBase ?? "colaborador",
+          orgId: input.orgId,
+          unitId: input.unitId,
+          colaboradorId: input.colaboradorId,
+        });
+        return { success: true };
+      }),
+  }),
+
+  // ─── ORGS ───────────────────────────────────────────────────────────────
+  orgs: router({
+    list: protectedProcedure.query(() => getAllOrgs()),
+    create: protectedProcedure
+      .input(z.object({ nome: z.string().min(1), tenantKey: z.string().optional() }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        await createOrg({ nome: input.nome, tenantKey: input.tenantKey });
+        return { success: true };
+      }),
+    update: protectedProcedure
+      .input(z.object({ id: z.number(), nome: z.string().optional(), status: z.enum(["active", "inactive"]).optional() }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        const { id, ...data } = input;
+        await updateOrg(id, data);
+        return { success: true };
+      }),
+  }),
+
+  // ─── UNITS ──────────────────────────────────────────────────────────────
+  units: router({
+    list: protectedProcedure
+      .input(z.object({ orgId: z.number().optional() }).optional())
+      .query(({ input }) => getAllUnits(input?.orgId)),
+    create: protectedProcedure
+      .input(z.object({ nome: z.string().min(1), orgId: z.number() }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        await createUnit(input);
+        return { success: true };
+      }),
+    update: protectedProcedure
+      .input(z.object({ id: z.number(), nome: z.string().optional(), status: z.enum(["active", "inactive"]).optional() }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        const { id, ...data } = input;
+        await updateUnit(id, data);
+        return { success: true };
+      }),
+  }),
+
+  // ─── COLABORADORES ──────────────────────────────────────────────────────
+  colaboradores: router({
+    list: protectedProcedure
+      .input(z.object({ unitId: z.number().optional(), orgId: z.number().optional(), ativo: z.boolean().optional() }).optional())
+      .query(({ input }) => getColaboradores(input ?? {})),
+    byId: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .query(({ input }) => getColaboradorById(input.id)),
+    create: protectedProcedure
+      .input(z.object({
+        nome: z.string().min(1),
+        tipo: z.enum(["barbeiro", "recepcao", "gerente"]).default("barbeiro"),
+        unitId: z.number().optional(),
+        orgId: z.number().optional(),
+        email: z.string().email().optional(),
+        telefone: z.string().optional(),
+        dataAdmissao: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        await createColaborador(input as any);
+        return { success: true };
+      }),
+    update: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        nome: z.string().optional(),
+        tipo: z.enum(["barbeiro", "recepcao", "gerente"]).optional(),
+        ativo: z.boolean().optional(),
+        email: z.string().email().optional(),
+        telefone: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { id, ...data } = input;
+        await updateColaborador(id, data as any);
+        return { success: true };
+      }),
+  }),
+
+  // ─── SERVIÇOS ───────────────────────────────────────────────────────────
+  servicos: router({
+    list: protectedProcedure
+      .input(z.object({ orgId: z.number().optional(), unitId: z.number().optional(), ativo: z.boolean().optional() }).optional())
+      .query(({ input }) => getServicos(input ?? {})),
+    create: protectedProcedure
+      .input(z.object({
+        nome: z.string().min(1),
+        categoria: z.string().optional(),
+        preco: z.string(),
+        duracaoMinutos: z.number().optional(),
+        descricao: z.string().optional(),
+        isExtra: z.boolean().optional(),
+        orgId: z.number().optional(),
+        unitId: z.number().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        await createServico(input as any);
+        return { success: true };
+      }),
+    update: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        nome: z.string().optional(),
+        categoria: z.string().optional(),
+        preco: z.string().optional(),
+        duracaoMinutos: z.number().optional(),
+        ativo: z.boolean().optional(),
+        descricao: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { id, ...data } = input;
+        await updateServico(id, data as any);
+        return { success: true };
+      }),
+    delete: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        await deleteServico(input.id);
+        return { success: true };
+      }),
+  }),
+
+  // ─── CLIENTES ───────────────────────────────────────────────────────────
+  clientes: router({
+    list: protectedProcedure
+      .input(z.object({ orgId: z.number().optional(), unitId: z.number().optional(), status: z.string().optional(), search: z.string().optional() }).optional())
+      .query(({ input }) => getClientes(input ?? {})),
+    stats: protectedProcedure
+      .input(z.object({ orgId: z.number().optional(), unitId: z.number().optional() }).optional())
+      .query(({ input }) => getClienteStats(input?.orgId, input?.unitId)),
+    create: protectedProcedure
+      .input(z.object({
+        nome: z.string().min(1),
+        telefone: z.string().optional(),
+        email: z.string().email().optional(),
+        orgId: z.number().optional(),
+        unitId: z.number().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        await createCliente(input as any);
+        return { success: true };
+      }),
+    update: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        nome: z.string().optional(),
+        telefone: z.string().optional(),
+        status: z.enum(["ativo", "em_risco", "perdido", "novo"]).optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { id, ...data } = input;
+        await updateCliente(id, data as any);
+        return { success: true };
+      }),
+  }),
+
+  // ─── DASHBOARD ──────────────────────────────────────────────────────────
+  dashboard: router({
+    kpis: protectedProcedure
+      .input(z.object({
+        dataInicio: z.string(),
+        dataFim: z.string(),
+        colaboradorId: z.number().optional(),
+        orgId: z.number().optional(),
+        unitId: z.number().optional(),
+      }))
+      .query(({ input }) => getDashboardKpis(input)),
+    diario: protectedProcedure
+      .input(z.object({
+        dataInicio: z.string(),
+        dataFim: z.string(),
+        colaboradorId: z.number().optional(),
+        orgId: z.number().optional(),
+        unitId: z.number().optional(),
+      }))
+      .query(({ input }) => getFaturamentoDiario(input)),
+    porColaborador: protectedProcedure
+      .input(z.object({
+        dataInicio: z.string(),
+        dataFim: z.string(),
+        orgId: z.number().optional(),
+        unitId: z.number().optional(),
+      }))
+      .query(({ input }) => getFaturamentoPorColaborador(input)),
+  }),
+
+  // ─── VENDAS ─────────────────────────────────────────────────────────────
+  vendas: router({
+    list: protectedProcedure
+      .input(z.object({
+        dataInicio: z.string(),
+        dataFim: z.string(),
+        colaboradorId: z.number().optional(),
+        orgId: z.number().optional(),
+        unitId: z.number().optional(),
+      }))
+      .query(({ input }) => getVendas(input)),
+    create: protectedProcedure
+      .input(z.object({
+        clienteId: z.number().optional(),
+        colaboradorId: z.number().optional(),
+        servicoId: z.number().optional(),
+        orgId: z.number().optional(),
+        unitId: z.number().optional(),
+        valor: z.string(),
+        dataVenda: z.string(),
+        isExtra: z.boolean().optional(),
+        observacao: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        await createVenda(input as any);
+        return { success: true };
+      }),
+  }),
+
+  // ─── COMISSÕES ──────────────────────────────────────────────────────────
+  comissoes: router({
+    regras: protectedProcedure
+      .input(z.object({ colaboradorId: z.number().optional() }).optional())
+      .query(({ input }) => getRegrasComissao(input?.colaboradorId)),
+    criarRegra: protectedProcedure
+      .input(z.object({
+        colaboradorId: z.number(),
+        tipoCalculo: z.enum(["percentual", "fixo", "escalonado"]),
+        percentual: z.string().optional(),
+        valorFixo: z.string().optional(),
+        metaMinima: z.string().optional(),
+        descricao: z.string().optional(),
+        orgId: z.number().optional(),
+        unitId: z.number().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        await createRegraComissao(input as any);
+        return { success: true };
+      }),
+    atualizarRegra: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        percentual: z.string().optional(),
+        valorFixo: z.string().optional(),
+        ativo: z.boolean().optional(),
+        descricao: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { id, ...data } = input;
+        await updateRegraComissao(id, data as any);
+        return { success: true };
+      }),
+    list: protectedProcedure
+      .input(z.object({ periodo: z.string().optional(), colaboradorId: z.number().optional(), orgId: z.number().optional() }).optional())
+      .query(({ input }) => getComissoes(input ?? {})),
+    calcular: protectedProcedure
+      .input(z.object({
+        colaboradorId: z.number(),
+        periodo: z.string(),
+        faturamentoBruto: z.string(),
+        valorComissao: z.string(),
+        bonus: z.string().optional(),
+        orgId: z.number().optional(),
+        unitId: z.number().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        await upsertComissao(input as any);
+        return { success: true };
+      }),
+  }),
+
+  // ─── FOLGAS ─────────────────────────────────────────────────────────────
+  folgas: router({
+    list: protectedProcedure
+      .input(z.object({ colaboradorId: z.number().optional(), mes: z.string().optional() }).optional())
+      .query(({ input }) => getFolgas(input ?? {})),
+    create: protectedProcedure
+      .input(z.object({
+        colaboradorId: z.number(),
+        data: z.string(),
+        tipo: z.enum(["folga_fixa", "folga_avulsa", "ferias", "falta"]),
+        observacao: z.string().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        await createFolga(input as any);
+        return { success: true };
+      }),
+    delete: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        await deleteFolga(input.id);
+        return { success: true };
+      }),
+  }),
+
+  // ─── FERIADOS ───────────────────────────────────────────────────────────
+  feriados: router({
+    list: protectedProcedure
+      .input(z.object({ orgId: z.number().optional() }).optional())
+      .query(({ input }) => getFeriados(input?.orgId)),
+    create: protectedProcedure
+      .input(z.object({
+        nome: z.string().min(1),
+        data: z.string(),
+        tipo: z.enum(["nacional", "estadual", "municipal", "customizado"]),
+        orgId: z.number().optional(),
+        unitId: z.number().optional(),
+        recorrente: z.boolean().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        await createFeriado(input as any);
+        return { success: true };
+      }),
+    delete: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(async ({ input }) => {
+        await deleteFeriado(input.id);
+        return { success: true };
+      }),
+  }),
+
+  // ─── RELATÓRIOS ─────────────────────────────────────────────────────────
+  relatorios: router({
+    semanais: protectedProcedure
+      .input(z.object({ orgId: z.number().optional(), unitId: z.number().optional(), limit: z.number().optional() }).optional())
+      .query(({ input }) => getRelatoriosSemanais(input ?? {})),
+    criarSemanal: protectedProcedure
+      .input(z.object({
+        semanaInicio: z.string(),
+        semanaFim: z.string(),
+        faturamentoTotal: z.string().optional(),
+        atendimentosTotal: z.number().optional(),
+        clientesNovos: z.number().optional(),
+        ticketMedio: z.string().optional(),
+        comentarios: z.string().optional(),
+        orgId: z.number().optional(),
+        unitId: z.number().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        await createRelatorioSemanal(input as any);
+        return { success: true };
+      }),
+    atualizarSemanal: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        comentarios: z.string().optional(),
+        faturamentoTotal: z.string().optional(),
+        atendimentosTotal: z.number().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { id, ...data } = input;
+        await updateRelatorioSemanal(id, data as any);
+        return { success: true };
+      }),
+  }),
+
+  // ─── AUDIT ──────────────────────────────────────────────────────────────
+  audit: router({
+    list: protectedProcedure
+      .input(z.object({ orgId: z.number().optional(), limit: z.number().optional() }).optional())
+      .query(async ({ ctx, input }) => {
+        if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        return getAuditLog(input ?? {});
+      }),
+  }),
 });
 
 export type AppRouter = typeof appRouter;

@@ -1,0 +1,237 @@
+import { useState, useMemo } from "react";
+import { trpc } from "@/lib/trpc";
+import { KpiCard } from "@/components/KpiCard";
+import { PageHeader } from "@/components/PageHeader";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import {
+  AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
+} from "recharts";
+import { LayoutDashboard, DollarSign, Users, TrendingUp, Scissors, Calendar } from "lucide-react";
+import { format, subDays, startOfMonth, endOfMonth } from "date-fns";
+import { ptBR } from "date-fns/locale";
+
+const PERIODS = [
+  { label: "Hoje", value: "today" },
+  { label: "Últimos 7 dias", value: "7d" },
+  { label: "Últimos 30 dias", value: "30d" },
+  { label: "Este mês", value: "month" },
+];
+
+function getPeriodDates(period: string) {
+  const today = new Date();
+  const fmt = (d: Date) => format(d, "yyyy-MM-dd");
+  switch (period) {
+    case "today": return { inicio: fmt(today), fim: fmt(today) };
+    case "7d": return { inicio: fmt(subDays(today, 6)), fim: fmt(today) };
+    case "30d": return { inicio: fmt(subDays(today, 29)), fim: fmt(today) };
+    case "month": return { inicio: fmt(startOfMonth(today)), fim: fmt(endOfMonth(today)) };
+    default: return { inicio: fmt(subDays(today, 29)), fim: fmt(today) };
+  }
+}
+
+function formatCurrency(v: number) {
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(v);
+}
+
+const CustomTooltip = ({ active, payload, label }: any) => {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="bg-card border border-border rounded-lg p-3 shadow-vip text-sm">
+      <p className="text-muted-foreground mb-1">{label}</p>
+      {payload.map((p: any) => (
+        <p key={p.name} style={{ color: p.color }} className="font-medium">
+          {p.name}: {p.name === "Faturamento" ? formatCurrency(p.value) : p.value}
+        </p>
+      ))}
+    </div>
+  );
+};
+
+export default function Dashboard() {
+  const [period, setPeriod] = useState("30d");
+  const dates = useMemo(() => getPeriodDates(period), [period]);
+
+  const { data: kpis, isLoading: loadingKpis } = trpc.dashboard.kpis.useQuery({
+    dataInicio: dates.inicio,
+    dataFim: dates.fim,
+  });
+
+  const { data: diario, isLoading: loadingDiario } = trpc.dashboard.diario.useQuery({
+    dataInicio: dates.inicio,
+    dataFim: dates.fim,
+  });
+
+  const { data: porColaborador, isLoading: loadingColab } = trpc.dashboard.porColaborador.useQuery({
+    dataInicio: dates.inicio,
+    dataFim: dates.fim,
+  });
+
+  const { data: clienteStats } = trpc.clientes.stats.useQuery({});
+
+  const chartData = useMemo(() => {
+    if (!diario) return [];
+    return diario.map((d: any) => ({
+      dia: format(new Date(d.dia + "T00:00:00"), "dd/MM", { locale: ptBR }),
+      Faturamento: Number(d.faturamento),
+      Atendimentos: Number(d.atendimentos),
+    }));
+  }, [diario]);
+
+  const colaboradorData = useMemo(() => {
+    if (!porColaborador) return [];
+    return porColaborador.slice(0, 8).map((c: any) => ({
+      nome: c.nome ?? `Colaborador ${c.colaboradorId}`,
+      Faturamento: Number(c.faturamento),
+      Atendimentos: Number(c.atendimentos),
+    }));
+  }, [porColaborador]);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Dashboard"
+        subtitle="Visão geral do desempenho da barbearia"
+        icon={<LayoutDashboard className="h-5 w-5" />}
+        actions={
+          <Select value={period} onValueChange={setPeriod}>
+            <SelectTrigger className="w-40 h-8 text-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PERIODS.map(p => (
+                <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        }
+      />
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <KpiCard
+          title="Faturamento"
+          value={kpis ? formatCurrency(Number(kpis.faturamento)) : "—"}
+          icon={<DollarSign className="h-4 w-4" />}
+          variant="gold"
+          loading={loadingKpis}
+        />
+        <KpiCard
+          title="Atendimentos"
+          value={kpis ? Number(kpis.atendimentos).toLocaleString("pt-BR") : "—"}
+          icon={<Scissors className="h-4 w-4" />}
+          variant="info"
+          loading={loadingKpis}
+        />
+        <KpiCard
+          title="Ticket Médio"
+          value={kpis ? formatCurrency(Number(kpis.ticketMedio)) : "—"}
+          icon={<TrendingUp className="h-4 w-4" />}
+          variant="success"
+          loading={loadingKpis}
+        />
+        <KpiCard
+          title="Clientes Únicos"
+          value={kpis ? Number(kpis.clientesUnicos).toLocaleString("pt-BR") : "—"}
+          icon={<Users className="h-4 w-4" />}
+          loading={loadingKpis}
+        />
+      </div>
+
+      {/* Clientes Stats */}
+      {clienteStats && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="bg-card border border-border rounded-lg p-3 text-center">
+            <p className="text-2xl font-bold text-foreground">{clienteStats.total}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Total Clientes</p>
+          </div>
+          <div className="bg-card border border-[oklch(0.6_0.18_160/0.3)] rounded-lg p-3 text-center">
+            <p className="text-2xl font-bold text-[oklch(0.6_0.18_160)]">{clienteStats.ativos}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Ativos</p>
+          </div>
+          <div className="bg-card border border-[oklch(0.72_0.13_78/0.3)] rounded-lg p-3 text-center">
+            <p className="text-2xl font-bold text-primary">{clienteStats.emRisco}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Em Risco</p>
+          </div>
+          <div className="bg-card border border-[oklch(0.55_0.22_25/0.3)] rounded-lg p-3 text-center">
+            <p className="text-2xl font-bold text-[oklch(0.55_0.22_25)]">{clienteStats.perdidos}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Perdidos</p>
+          </div>
+        </div>
+      )}
+
+      {/* Faturamento Diário */}
+      <Card className="border-border shadow-vip">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+            Faturamento Diário
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loadingDiario ? (
+            <div className="h-64 flex items-center justify-center">
+              <div className="relative h-6 w-6">
+                <div className="absolute inset-0 rounded-full border-2 border-primary/20" />
+                <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-primary animate-spin" />
+              </div>
+            </div>
+          ) : chartData.length === 0 ? (
+            <div className="h-64 flex items-center justify-center text-muted-foreground text-sm">
+              Nenhum dado para o período selecionado
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height={260}>
+              <AreaChart data={chartData} margin={{ top: 5, right: 5, bottom: 0, left: 0 }}>
+                <defs>
+                  <linearGradient id="goldGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="oklch(0.72 0.13 78)" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="oklch(0.72 0.13 78)" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.22 0.01 250)" />
+                <XAxis dataKey="dia" tick={{ fontSize: 11, fill: "oklch(0.62 0 0)" }} tickLine={false} axisLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: "oklch(0.62 0 0)" }} tickLine={false} axisLine={false} tickFormatter={(v) => `R$${(v/1000).toFixed(0)}k`} />
+                <Tooltip content={<CustomTooltip />} />
+                <Area type="monotone" dataKey="Faturamento" stroke="oklch(0.72 0.13 78)" strokeWidth={2} fill="url(#goldGrad)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Ranking Colaboradores */}
+      <Card className="border-border shadow-vip">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+            Desempenho por Colaborador
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loadingColab ? (
+            <div className="h-48 flex items-center justify-center">
+              <div className="relative h-6 w-6">
+                <div className="absolute inset-0 rounded-full border-2 border-primary/20" />
+                <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-primary animate-spin" />
+              </div>
+            </div>
+          ) : colaboradorData.length === 0 ? (
+            <div className="h-48 flex items-center justify-center text-muted-foreground text-sm">
+              Nenhum dado para o período selecionado
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height={220}>
+              <BarChart data={colaboradorData} layout="vertical" margin={{ top: 0, right: 10, bottom: 0, left: 60 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.22 0.01 250)" horizontal={false} />
+                <XAxis type="number" tick={{ fontSize: 11, fill: "oklch(0.62 0 0)" }} tickLine={false} axisLine={false} tickFormatter={(v) => `R$${(v/1000).toFixed(0)}k`} />
+                <YAxis type="category" dataKey="nome" tick={{ fontSize: 11, fill: "oklch(0.62 0 0)" }} tickLine={false} axisLine={false} width={60} />
+                <Tooltip content={<CustomTooltip />} />
+                <Bar dataKey="Faturamento" fill="oklch(0.72 0.13 78)" radius={[0, 4, 4, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

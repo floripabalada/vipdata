@@ -1,0 +1,64 @@
+# VIP Data — Todo
+
+## Infraestrutura
+- [x] Schema do banco de dados (orgs, units, users, colaboradores, clientes, serviços, vendas, comissões)
+- [x] Migração SQL aplicada via webdev_execute_sql
+- [x] Helpers de DB em server/db.ts
+- [x] Procedures tRPC em server/routers.ts
+
+## Autenticação e Layout
+- [x] Tema visual dark com dourado (index.css)
+- [x] VipLayout com sidebar e navegação completa (10 módulos)
+- [x] Autenticação Manus OAuth integrada (useAuth hook)
+- [x] Sistema de perfis (master, org_admin, unit_manager, team_lead, colaborador)
+- [x] Página de Login com redirect Manus OAuth
+
+## Dashboard
+- [x] Dashboard principal com KPIs (faturamento, atendimentos, ticket médio, clientes únicos)
+- [x] Gráficos de faturamento diário e por colaborador
+- [x] Dashboard mensal com análise temporal e comparativo mensal
+- [x] Tabela de desempenho por colaborador
+
+## Clientes
+- [x] Lista de clientes com filtros e busca
+- [x] Análise de retenção e churn
+- [x] Análise de coorte
+- [x] Raio-X comportamental de clientes
+- [x] Cadastro de novos clientes
+
+## Colaboradores
+- [x] Lista de colaboradores com métricas de desempenho
+- [x] Detalhe individual de colaborador
+- [x] Gestão de folgas
+
+## Calendário
+- [x] Calendário operacional mensal com visualização de folgas e feriados
+- [x] Gestão de feriados (nacionais, estaduais, municipais, customizados)
+
+## Comissões e Faturamento
+- [x] Sistema de comissões com regras configuráveis por colaborador
+- [x] Lançamento de comissões com bônus
+- [x] Análise de faturamento drill-down com gráfico diário
+- [x] Filtros por período, tabela por colaborador, últimas vendas
+- [x] Registro de vendas
+
+## Serviços
+- [x] Cadastro de serviços com preços e duração
+- [x] Categorização de serviços
+- [x] Ativar/desativar serviços
+
+## Relatórios
+- [x] Relatórios semanais com análise de comentários
+- [x] Consolidado mensal automático a partir dos semanais
+
+## Administração
+- [x] Gestão de usuários (listagem com roles)
+- [x] Gestão de organizações (CRUD)
+- [x] Gestão de unidades (CRUD)
+- [x] Log de auditoria
+- [x] Controle de acesso por role (admin vs user)
+
+## Testes
+- [x] Testes vitest para auth (logout, me, UNAUTHORIZED, FORBIDDEN)
+- [x] Testes para proteção de rotas (colaboradores, clientes, dashboard, serviços, relatórios, comissões)
+- [x] 13 testes passando
