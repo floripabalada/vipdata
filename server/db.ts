@@ -1081,9 +1081,9 @@ export async function getFaturamentoMensal6Meses(orgId?: number) {
   const db = await getDb();
   if (!db) return [];
 
-  const whereClause = orgId != null ? eq(vendasApiRaw.orgId, orgId) : undefined;
+  const dateFilter = gte(vendasApiRaw.vendaDataTs, sql`DATE_SUB(DATE_FORMAT(NOW(), '%Y-%m-01'), INTERVAL 5 MONTH)`);
 
-  const rows = await db.select({
+  const baseQuery = db.select({
     mes: sql<string>`DATE_FORMAT(${vendasApiRaw.vendaDataTs}, '%Y-%m')`,
     mesLabel: sql<string>`DATE_FORMAT(${vendasApiRaw.vendaDataTs}, '%b/%y')`,
     faturamento: sql<number>`ROUND(SUM(${vendasApiRaw.valorLiquido}), 2)`,
@@ -1092,17 +1092,14 @@ export async function getFaturamentoMensal6Meses(orgId?: number) {
     clientes: sql<number>`COUNT(DISTINCT ${vendasApiRaw.clienteId})`,
   })
     .from(vendasApiRaw)
-    .where(
-      and(
-        gte(vendasApiRaw.vendaDataTs, sql`DATE_SUB(DATE_FORMAT(NOW(), '%Y-%m-01'), INTERVAL 5 MONTH)`),
-        whereClause,
-      )
-    )
+    .where(orgId != null ? and(dateFilter, eq(vendasApiRaw.orgId, orgId)) : dateFilter)
     .groupBy(
       sql`DATE_FORMAT(${vendasApiRaw.vendaDataTs}, '%Y-%m')`,
       sql`DATE_FORMAT(${vendasApiRaw.vendaDataTs}, '%b/%y')`
     )
     .orderBy(sql`DATE_FORMAT(${vendasApiRaw.vendaDataTs}, '%Y-%m') ASC`);
+
+  const rows = await baseQuery;
 
   return rows.map(r => ({
     mes: r.mes,

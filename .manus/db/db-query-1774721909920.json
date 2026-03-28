@@ -1,0 +1,58 @@
+{
+  "query": "SELECT DATE_FORMAT(vendaDataTs, '%Y-%m') as mes, DATE_FORMAT(vendaDataTs, '%b/%y') as mesLabel, ROUND(SUM(valorLiquido), 2) as faturamento, COUNT(DISTINCT id) as atendimentos, ROUND(CASE WHEN COUNT(DISTINCT id) = 0 THEN 0 ELSE SUM(valorLiquido) / COUNT(DISTINCT id) END, 2) as ticketMedio, COUNT(DISTINCT clienteId) as clientes FROM vendas_api_raw WHERE vendaDataTs >= DATE_SUB(DATE_FORMAT(NOW(), '%Y-%m-01'), INTERVAL 5 MONTH) GROUP BY DATE_FORMAT(vendaDataTs, '%Y-%m'), DATE_FORMAT(vendaDataTs, '%b/%y') ORDER BY mes ASC LIMIT 10;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 4T7G3uAA8hnJwsB.9988144ed606 --database hFaf7LL37vSb7CmCUYsUy8 --execute SELECT DATE_FORMAT(vendaDataTs, '%Y-%m') as mes, DATE_FORMAT(vendaDataTs, '%b/%y') as mesLabel, ROUND(SUM(valorLiquido), 2) as faturamento, COUNT(DISTINCT id) as atendimentos, ROUND(CASE WHEN COUNT(DISTINCT id) = 0 THEN 0 ELSE SUM(valorLiquido) / COUNT(DISTINCT id) END, 2) as ticketMedio, COUNT(DISTINCT clienteId) as clientes FROM vendas_api_raw WHERE vendaDataTs >= DATE_SUB(DATE_FORMAT(NOW(), '%Y-%m-01'), INTERVAL 5 MONTH) GROUP BY DATE_FORMAT(vendaDataTs, '%Y-%m'), DATE_FORMAT(vendaDataTs, '%b/%y') ORDER BY mes ASC LIMIT 10;",
+  "rows": [
+    {
+      "mes": "2025-10",
+      "mesLabel": "Oct/25",
+      "faturamento": "90641.00",
+      "atendimentos": "1707",
+      "ticketMedio": "53.10",
+      "clientes": "754"
+    },
+    {
+      "mes": "2025-11",
+      "mesLabel": "Nov/25",
+      "faturamento": "86671.50",
+      "atendimentos": "1554",
+      "ticketMedio": "55.77",
+      "clientes": "707"
+    },
+    {
+      "mes": "2025-12",
+      "mesLabel": "Dec/25",
+      "faturamento": "98317.75",
+      "atendimentos": "1747",
+      "ticketMedio": "56.28",
+      "clientes": "780"
+    },
+    {
+      "mes": "2026-01",
+      "mesLabel": "Jan/26",
+      "faturamento": "86109.50",
+      "atendimentos": "1498",
+      "ticketMedio": "57.48",
+      "clientes": "721"
+    },
+    {
+      "mes": "2026-02",
+      "mesLabel": "Feb/26",
+      "faturamento": "324111.10",
+      "atendimentos": "5548",
+      "ticketMedio": "58.42",
+      "clientes": "2979"
+    },
+    {
+      "mes": "2026-03",
+      "mesLabel": "Mar/26",
+      "faturamento": "1657350.25",
+      "atendimentos": "28357",
+      "ticketMedio": "58.45",
+      "clientes": "13041"
+    }
+  ],
+  "messages": [],
+  "stdout": "mes\tmesLabel\tfaturamento\tatendimentos\tticketMedio\tclientes\n2025-10\tOct/25\t90641.00\t1707\t53.10\t754\n2025-11\tNov/25\t86671.50\t1554\t55.77\t707\n2025-12\tDec/25\t98317.75\t1747\t56.28\t780\n2026-01\tJan/26\t86109.50\t1498\t57.48\t721\n2026-02\tFeb/26\t324111.10\t5548\t58.42\t2979\n2026-03\tMar/26\t1657350.25\t28357\t58.45\t13041\n",
+  "stderr": "",
+  "execution_time_ms": 266
+}
