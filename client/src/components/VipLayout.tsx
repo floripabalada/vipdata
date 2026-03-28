@@ -38,11 +38,13 @@ import {
   Package,
   RefreshCw,
   Settings,
-  Scissors,
   UserCheck,
   Users,
 } from "lucide-react";
+
 import { useLocation } from "wouter";
+
+const LOGO_URL = "https://d2xsxph8kpxj0f.cloudfront.net/310419663029099127/hFaf7LL37vSb7CmCUYsUy8/logo-barbearia-vip_1542e453.png";
 
 const navGroups = [
   {
@@ -92,9 +94,12 @@ function VipSidebar() {
       {/* Logo */}
       <SidebarHeader className="border-b border-sidebar-border p-4 space-y-3">
         <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-[0.125rem] bg-gradient-to-br from-[#70dc8f] to-[#008744] flex items-center justify-center shrink-0">
-            <Scissors className="h-3.5 w-3.5 text-[#00210c]" />
-          </div>
+          <img
+            src={LOGO_URL}
+            alt="Barbearia VIP"
+            className="w-8 h-8 shrink-0 object-contain"
+            style={{ filter: "drop-shadow(0 0 6px rgba(233,195,73,0.4))" }}
+          />
           {!collapsed && (
             <div className="flex flex-col leading-none">
               <span
@@ -208,14 +213,14 @@ export default function VipLayout({ children }: { children: React.ReactNode }) {
           {/* Logo */}
           <div className="flex flex-col items-center gap-4">
             <div
-              className="w-16 h-16 flex items-center justify-center"
-              style={{
-                background: "linear-gradient(135deg, #70dc8f 0%, #008744 100%)",
-                borderRadius: "0.125rem",
-                boxShadow: "0 0 40px rgba(112, 220, 143, 0.3)",
-              }}
+              className="w-20 h-20 flex items-center justify-center"
             >
-              <Scissors className="h-8 w-8 text-[#00210c]" />
+              <img
+                src={LOGO_URL}
+                alt="Barbearia VIP"
+                className="w-20 h-20 object-contain"
+                style={{ filter: "drop-shadow(0 0 20px rgba(233,195,73,0.5))" }}
+              />
             </div>
             <div className="text-center">
               <h1

@@ -137,3 +137,7 @@
 - [x] Aplicar glassmorphism na sidebar/navbar
 - [x] Actualizar inputs com foco verde VIP (box-shadow 0 2px 0 0 #70dc8f)
 - [x] Ajustar tipografia: títulos Plus Jakarta Sans 800, corpo Manrope 400-600
+
+## Logótipo Oficial Barbearia VIP
+- [x] Upload do logo para CDN e substituição do ícone de tesoura na sidebar e tela de login
+- [x] Actualizar favicon com o logo oficial
