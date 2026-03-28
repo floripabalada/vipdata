@@ -130,14 +130,15 @@ export default function Administracao() {
               {!orgs?.length ? (
                 <EmptyState icon={<Building2 className="h-8 w-8" />} title="Nenhuma organização" action={<Button size="sm" onClick={() => setOrgOpen(true)}>Criar Organização</Button>} />
               ) : (
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow className="border-border">
-                      <TableHead className="text-xs text-muted-foreground">ID</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Nome</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Tenant Key</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Status</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Criado em</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[60px]">ID</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[140px]">Nome</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[130px]">Tenant Key</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[80px]">Status</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[100px]">Criado em</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -156,6 +157,7 @@ export default function Administracao() {
                     ))}
                   </TableBody>
                 </Table>
+                </div>
               )}
             </CardContent>
           </Card>
@@ -174,13 +176,14 @@ export default function Administracao() {
               {!units?.length ? (
                 <EmptyState icon={<MapPin className="h-8 w-8" />} title="Nenhuma unidade" action={<Button size="sm" onClick={() => setUnitOpen(true)}>Criar Unidade</Button>} />
               ) : (
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow className="border-border">
-                      <TableHead className="text-xs text-muted-foreground">ID</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Nome</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Organização</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Status</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[60px]">ID</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[140px]">Nome</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[110px]">Organização</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[80px]">Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -198,6 +201,7 @@ export default function Administracao() {
                     ))}
                   </TableBody>
                 </Table>
+                </div>
               )}
             </CardContent>
           </Card>
@@ -210,14 +214,15 @@ export default function Administracao() {
               {!users?.length ? (
                 <EmptyState icon={<Users className="h-8 w-8" />} title="Nenhum usuário" description="Os usuários aparecerão aqui após o primeiro login." />
               ) : (
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow className="border-border">
-                      <TableHead className="text-xs text-muted-foreground">Usuário</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">E-mail</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Papel</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Último Login</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Criado em</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[140px]">Usuário</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[160px]">E-mail</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[80px]">Papel</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[100px]">Último Login</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[100px]">Criado em</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -247,6 +252,7 @@ export default function Administracao() {
                     ))}
                   </TableBody>
                 </Table>
+                </div>
               )}
             </CardContent>
           </Card>
@@ -265,13 +271,14 @@ export default function Administracao() {
               {!auditLogs?.length ? (
                 <div className="py-10 text-center text-muted-foreground text-sm">Nenhum evento registrado</div>
               ) : (
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow className="border-border">
-                      <TableHead className="text-xs text-muted-foreground">Data/Hora</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Ação</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Tabela</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Usuário</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[130px]">Data/Hora</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[80px]">Ação</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[100px]">Tabela</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[120px]">Usuário</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -294,6 +301,7 @@ export default function Administracao() {
                     ))}
                   </TableBody>
                 </Table>
+                </div>
               )}
             </CardContent>
           </Card>

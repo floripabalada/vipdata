@@ -130,15 +130,16 @@ export default function Servicos() {
               ) : !comStats?.length ? (
                 <div className="py-10 text-center text-muted-foreground text-sm">Sem dados para o período seleccionado</div>
               ) : (
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow className="border-border">
-                      <TableHead className="text-xs text-muted-foreground">#</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Serviço / Produto</TableHead>
-                      <TableHead className="text-xs text-muted-foreground text-right">Atendimentos</TableHead>
-                      <TableHead className="text-xs text-muted-foreground text-right">Faturamento</TableHead>
-                      <TableHead className="text-xs text-muted-foreground text-right">Ticket Médio</TableHead>
-                      <TableHead className="text-xs text-muted-foreground text-right">Clientes Únicos</TableHead>
+                      <TableHead className="text-xs text-muted-foreground w-8">#</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[150px]">Serviço / Produto</TableHead>
+                      <TableHead className="text-xs text-muted-foreground text-right min-w-[100px]">Atendimentos</TableHead>
+                      <TableHead className="text-xs text-muted-foreground text-right min-w-[110px]">Faturamento</TableHead>
+                      <TableHead className="text-xs text-muted-foreground text-right min-w-[110px]">Ticket Médio</TableHead>
+                      <TableHead className="text-xs text-muted-foreground text-right min-w-[110px]">Clientes Únicos</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -161,6 +162,7 @@ export default function Servicos() {
                     ))}
                   </TableBody>
                 </Table>
+                </div>
               )}
             </CardContent>
           </Card>
@@ -182,13 +184,14 @@ export default function Servicos() {
               ) : !dimensao?.length ? (
                 <div className="py-10 text-center text-muted-foreground text-sm">Nenhum serviço sincronizado. Execute a sincronização de dados primeiro.</div>
               ) : (
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow className="border-border">
-                      <TableHead className="text-xs text-muted-foreground">Serviço / Produto</TableHead>
-                      <TableHead className="text-xs text-muted-foreground text-right">Total Vendas</TableHead>
-                      <TableHead className="text-xs text-muted-foreground text-right">Faturamento Total</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Status</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[150px]">Serviço / Produto</TableHead>
+                      <TableHead className="text-xs text-muted-foreground text-right min-w-[100px]">Total Vendas</TableHead>
+                      <TableHead className="text-xs text-muted-foreground text-right min-w-[120px]">Faturamento Total</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[80px]">Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -213,6 +216,7 @@ export default function Servicos() {
                     ))}
                   </TableBody>
                 </Table>
+                </div>
               )}
             </CardContent>
           </Card>

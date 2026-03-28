@@ -184,3 +184,12 @@
 
 ## Bug: Botão Ranking de Rede no menu lateral não navega
 - [x] Corrigir clique no botão "Ranking de Rede" do menu lateral que não abre a página
+
+## Responsividade
+- [x] Auditar todos os componentes e páginas para identificar problemas de responsividade
+- [x] Corrigir responsividade do layout principal e menu lateral (VipLayout)
+- [x] Corrigir responsividade do Dashboard (grelhas, tabelas, cabeçalho)
+- [x] Corrigir responsividade das páginas de análise (Clientes, Faturamento, Relatórios)
+- [x] Corrigir responsividade das páginas de gestão (Colaboradores, Comissões, Serviços, Calendário)
+- [x] Corrigir responsividade das páginas de configuração e Ranking de Rede
+- [x] Garantir compatibilidade cross-browser (Chrome, Firefox, Safari, Edge)

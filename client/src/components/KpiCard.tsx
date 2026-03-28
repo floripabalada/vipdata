@@ -62,7 +62,7 @@ export function KpiCard({
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider truncate">
               {title}
             </p>
-            <p className="kpi-value font-bold text-foreground mt-1 truncate">
+            <p className="kpi-value font-bold text-foreground mt-1 break-words">
               {value}
             </p>
             {subtitle && (

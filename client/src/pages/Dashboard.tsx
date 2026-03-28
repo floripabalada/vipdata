@@ -89,7 +89,7 @@ function KpiCard({ title, value, icon, iconColor, subtitle, loading }: KpiCardPr
       {loading ? (
         <div className="h-8 w-24 bg-muted/30 rounded animate-pulse" />
       ) : (
-        <span className="text-2xl font-bold text-foreground leading-tight">{value}</span>
+        <span className="text-2xl font-bold text-foreground leading-tight break-words min-w-0">{value}</span>
       )}
       {subtitle && <span className="text-[10px] text-muted-foreground">{subtitle}</span>}
     </div>
@@ -309,11 +309,11 @@ export default function Dashboard() {
         }
         icon={<LayoutDashboard className="h-5 w-5" />}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               variant="outline"
-              className="h-8 text-xs gap-1.5 border-primary/40 text-primary hover:bg-primary/10"
+              className="h-8 text-xs gap-1.5 border-primary/40 text-primary hover:bg-primary/10 whitespace-nowrap"
               onClick={handleSync}
               disabled={isSyncing}
             >
@@ -321,7 +321,7 @@ export default function Dashboard() {
               {isSyncing ? "Sincronizando..." : (activeOrgId ? "Sincronizar" : "Sincronizar tudo")}
             </Button>
             <Select value={selectedColab} onValueChange={setSelectedColab}>
-              <SelectTrigger className="w-52 h-8 text-sm">
+              <SelectTrigger className="w-40 sm:w-52 h-8 text-sm">
                 <User className="h-3.5 w-3.5 mr-1.5 text-muted-foreground shrink-0" />
                 <SelectValue placeholder="Todos os colaboradores" />
               </SelectTrigger>
@@ -332,9 +332,8 @@ export default function Dashboard() {
                 ))}
               </SelectContent>
             </Select>
-
             <Select value={period} onValueChange={setPeriod}>
-              <SelectTrigger className="w-40 h-8 text-sm">
+              <SelectTrigger className="w-32 sm:w-40 h-8 text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

@@ -168,7 +168,7 @@ export default function RankingRede() {
       />
 
       {/* KPIs da Rede */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="bg-card border border-border rounded-xl p-4 flex flex-col gap-1">
           <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Faturamento Total da Rede</span>
           {isLoading ? (
@@ -246,7 +246,7 @@ export default function RankingRede() {
       </div>
 
       {/* Tabela de ranking */}
-      <div className="bg-card border border-border rounded-xl overflow-hidden">
+      <div className="bg-card border border-border rounded-xl overflow-x-auto">
         <div className="px-4 py-3 border-b border-border/50 flex items-center gap-2">
           <Trophy className="h-4 w-4 text-primary" />
           <span className="text-sm font-semibold text-foreground">Ranking Completo — Ordenado por {sortLabel}</span>
@@ -262,7 +262,7 @@ export default function RankingRede() {
             Nenhum dado encontrado para o período seleccionado.
           </div>
         ) : (
-          <div className="divide-y divide-border/30">
+          <div className="divide-y divide-border/30 min-w-[700px]">
             {/* Cabeçalho */}
             <div className="grid grid-cols-[2rem_1fr_repeat(6,minmax(0,1fr))] gap-3 px-4 py-2 bg-muted/5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
               <span>#</span>

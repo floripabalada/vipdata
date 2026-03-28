@@ -157,15 +157,16 @@ export default function Clientes() {
               ) : !lista?.length ? (
                 <EmptyState icon={<Users className="h-8 w-8" />} title="Nenhum cliente encontrado" description="Adicione clientes ou ajuste os filtros." action={<Button size="sm" onClick={() => setNovoOpen(true)}>Adicionar Cliente</Button>} />
               ) : (
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow className="border-border">
-                      <TableHead className="text-xs text-muted-foreground">Nome</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Telefone</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Status</TableHead>
-                      <TableHead className="text-xs text-muted-foreground text-right">Visitas</TableHead>
-                      <TableHead className="text-xs text-muted-foreground text-right">Total Gasto</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Última Visita</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[140px]">Nome</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[110px]">Telefone</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[90px]">Status</TableHead>
+                      <TableHead className="text-xs text-muted-foreground text-right min-w-[70px]">Visitas</TableHead>
+                      <TableHead className="text-xs text-muted-foreground text-right min-w-[110px]">Total Gasto</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[110px]">Última Visita</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -197,6 +198,7 @@ export default function Clientes() {
                     })}
                   </TableBody>
                 </Table>
+                </div>
               )}
             </CardContent>
           </Card>

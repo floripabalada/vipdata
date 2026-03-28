@@ -200,16 +200,17 @@ export default function Comissoes() {
               {!comissoes?.length ? (
                 <EmptyState icon={<DollarSign className="h-8 w-8" />} title="Nenhuma comissão lançada" description="Lance comissões para o período selecionado." action={<Button size="sm" onClick={() => setLancarOpen(true)}>Lançar Comissão</Button>} />
               ) : (
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow className="border-border">
-                      <TableHead className="text-xs text-muted-foreground">Colaborador</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Período</TableHead>
-                      <TableHead className="text-xs text-muted-foreground text-right">Faturamento</TableHead>
-                      <TableHead className="text-xs text-muted-foreground text-right">Comissão</TableHead>
-                      <TableHead className="text-xs text-muted-foreground text-right">Bônus</TableHead>
-                      <TableHead className="text-xs text-muted-foreground text-right">Total</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Status</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[140px]">Colaborador</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[90px]">Período</TableHead>
+                      <TableHead className="text-xs text-muted-foreground text-right min-w-[110px]">Faturamento</TableHead>
+                      <TableHead className="text-xs text-muted-foreground text-right min-w-[100px]">Comissão</TableHead>
+                      <TableHead className="text-xs text-muted-foreground text-right min-w-[80px]">Bônus</TableHead>
+                      <TableHead className="text-xs text-muted-foreground text-right min-w-[90px]">Total</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[80px]">Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -242,6 +243,7 @@ export default function Comissoes() {
                     })}
                   </TableBody>
                 </Table>
+                </div>
               )}
             </CardContent>
           </Card>
@@ -254,15 +256,16 @@ export default function Comissoes() {
               {!regras?.length ? (
                 <EmptyState icon={<Settings className="h-8 w-8" />} title="Nenhuma regra configurada" description="Configure regras de comissão por colaborador." action={<Button size="sm" onClick={() => setNovaRegraOpen(true)}>Nova Regra</Button>} />
               ) : (
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow className="border-border">
-                      <TableHead className="text-xs text-muted-foreground">Colaborador</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Tipo</TableHead>
-                      <TableHead className="text-xs text-muted-foreground text-right">Percentual</TableHead>
-                      <TableHead className="text-xs text-muted-foreground text-right">Valor Fixo</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Descrição</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Status</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[120px]">Colaborador</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[90px]">Tipo</TableHead>
+                      <TableHead className="text-xs text-muted-foreground text-right min-w-[90px]">Percentual</TableHead>
+                      <TableHead className="text-xs text-muted-foreground text-right min-w-[100px]">Valor Fixo</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[120px]">Descrição</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[80px]">Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -282,6 +285,7 @@ export default function Comissoes() {
                     ))}
                   </TableBody>
                 </Table>
+                </div>
               )}
             </CardContent>
           </Card>

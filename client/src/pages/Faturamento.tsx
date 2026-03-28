@@ -207,13 +207,14 @@ export default function Faturamento() {
             <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Por Colaborador</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
+            <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow className="border-border">
-                  <TableHead className="text-xs text-muted-foreground">Colaborador</TableHead>
-                  <TableHead className="text-xs text-muted-foreground text-right">Faturamento</TableHead>
-                  <TableHead className="text-xs text-muted-foreground text-right">Atendimentos</TableHead>
-                  <TableHead className="text-xs text-muted-foreground text-right">Ticket Médio</TableHead>
+                  <TableHead className="text-xs text-muted-foreground min-w-[150px]">Colaborador</TableHead>
+                  <TableHead className="text-xs text-muted-foreground text-right min-w-[110px]">Faturamento</TableHead>
+                  <TableHead className="text-xs text-muted-foreground text-right min-w-[100px]">Atendimentos</TableHead>
+                  <TableHead className="text-xs text-muted-foreground text-right min-w-[110px]">Ticket Médio</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -234,6 +235,7 @@ export default function Faturamento() {
                 ))}
               </TableBody>
             </Table>
+            </div>
           </CardContent>
         </Card>
       )}
@@ -249,13 +251,14 @@ export default function Faturamento() {
           ) : !vendas?.length ? (
             <div className="py-8 text-center text-muted-foreground text-sm">Nenhuma venda no período</div>
           ) : (
+            <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow className="border-border">
-                  <TableHead className="text-xs text-muted-foreground">Data</TableHead>
-                  <TableHead className="text-xs text-muted-foreground">Colaborador</TableHead>
-                  <TableHead className="text-xs text-muted-foreground text-right">Valor</TableHead>
-                  <TableHead className="text-xs text-muted-foreground">Observação</TableHead>
+                  <TableHead className="text-xs text-muted-foreground min-w-[90px]">Data</TableHead>
+                  <TableHead className="text-xs text-muted-foreground min-w-[130px]">Colaborador</TableHead>
+                  <TableHead className="text-xs text-muted-foreground text-right min-w-[90px]">Valor</TableHead>
+                  <TableHead className="text-xs text-muted-foreground min-w-[120px]">Observação</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -269,6 +272,7 @@ export default function Faturamento() {
                 ))}
               </TableBody>
             </Table>
+            </div>
           )}
         </CardContent>
       </Card>

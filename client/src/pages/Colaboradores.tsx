@@ -220,14 +220,15 @@ export default function Colaboradores() {
               {!desempenho?.length ? (
                 <div className="py-10 text-center text-muted-foreground text-sm">Sem dados de desempenho para este mês</div>
               ) : (
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow className="border-border">
-                      <TableHead className="text-xs text-muted-foreground">#</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Colaborador</TableHead>
-                      <TableHead className="text-xs text-muted-foreground text-right">Faturamento</TableHead>
-                      <TableHead className="text-xs text-muted-foreground text-right">Atendimentos</TableHead>
-                      <TableHead className="text-xs text-muted-foreground text-right">Ticket Médio</TableHead>
+                      <TableHead className="text-xs text-muted-foreground w-8">#</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[150px]">Colaborador</TableHead>
+                      <TableHead className="text-xs text-muted-foreground text-right min-w-[110px]">Faturamento</TableHead>
+                      <TableHead className="text-xs text-muted-foreground text-right min-w-[100px]">Atendimentos</TableHead>
+                      <TableHead className="text-xs text-muted-foreground text-right min-w-[110px]">Ticket Médio</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -249,6 +250,7 @@ export default function Colaboradores() {
                     ))}
                   </TableBody>
                 </Table>
+                </div>
               )}
             </CardContent>
           </Card>
@@ -274,14 +276,15 @@ export default function Colaboradores() {
               {!folgas?.length ? (
                 <div className="py-10 text-center text-muted-foreground text-sm">Nenhuma folga registrada para este período</div>
               ) : (
+                <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow className="border-border">
-                      <TableHead className="text-xs text-muted-foreground">Colaborador</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Data</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Tipo</TableHead>
-                      <TableHead className="text-xs text-muted-foreground">Observação</TableHead>
-                      <TableHead className="text-xs text-muted-foreground"></TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[130px]">Colaborador</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[90px]">Data</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[90px]">Tipo</TableHead>
+                      <TableHead className="text-xs text-muted-foreground min-w-[120px]">Observação</TableHead>
+                      <TableHead className="text-xs text-muted-foreground w-20"></TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -304,6 +307,7 @@ export default function Colaboradores() {
                     ))}
                   </TableBody>
                 </Table>
+                </div>
               )}
             </CardContent>
           </Card>
