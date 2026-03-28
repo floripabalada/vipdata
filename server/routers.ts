@@ -132,8 +132,8 @@ export const appRouter = router({
       .input(z.object({ dataInicio: z.string(), dataFim: z.string() }))
       .query(({ input }) => getRankingColaboradores(input.dataInicio, input.dataFim)),
     diasTrabalhados: protectedProcedure
-      .input(z.object({ dataInicio: z.string(), dataFim: z.string() }))
-      .query(({ input }) => getDiasTrabalhados(input.dataInicio, input.dataFim)),
+      .input(z.object({ dataInicio: z.string(), dataFim: z.string(), orgId: z.number().optional() }))
+      .query(({ input }) => getDiasTrabalhados(input.dataInicio, input.dataFim, input.orgId)),
     desempenho: protectedProcedure
       .input(z.object({ colaboradorNome: z.string(), dataInicio: z.string(), dataFim: z.string() }))
       .query(({ input }) => getColaboradorDesempenho(input.colaboradorNome, input.dataInicio, input.dataFim)),
@@ -151,8 +151,8 @@ export const appRouter = router({
       .input(z.object({ orgId: z.number().optional(), unitId: z.number().optional(), ativo: z.boolean().optional() }).optional())
       .query(({ input }) => getServicos(input ?? {})),
     comStats: protectedProcedure
-      .input(z.object({ dataInicio: z.string(), dataFim: z.string() }))
-      .query(({ input }) => getServicosComStats(input.dataInicio, input.dataFim)),
+      .input(z.object({ dataInicio: z.string(), dataFim: z.string(), orgId: z.number().optional() }))
+      .query(({ input }) => getServicosComStats(input.dataInicio, input.dataFim, input.orgId)),
     create: protectedProcedure
       .input(z.object({ nome: z.string().min(1), categoria: z.string().optional(), preco: z.string(), duracaoMinutos: z.number().optional(), descricao: z.string().optional(), isExtra: z.boolean().optional(), orgId: z.number().optional(), unitId: z.number().optional() }))
       .mutation(async ({ input }) => { await createServico(input as any); return { success: true }; }),
@@ -173,9 +173,11 @@ export const appRouter = router({
       .input(z.object({ orgId: z.number().optional(), unitId: z.number().optional() }).optional())
       .query(({ input }) => getClienteStats(input?.orgId, input?.unitId)),
     novosPorMes: protectedProcedure
-      .input(z.object({ meses: z.number().optional() }).optional())
-      .query(({ input }) => getClientesNovosPorMes(input?.meses ?? 6)),
-    retencaoMensal: protectedProcedure.query(() => getRetencaoMensal()),
+      .input(z.object({ meses: z.number().optional(), orgId: z.number().optional() }).optional())
+      .query(({ input }) => getClientesNovosPorMes(input?.meses ?? 6, input?.orgId)),
+    retencaoMensal: protectedProcedure
+      .input(z.object({ orgId: z.number().optional() }).optional())
+      .query(({ input }) => getRetencaoMensal(input?.orgId)),
     create: protectedProcedure
       .input(z.object({ nome: z.string().min(1), telefone: z.string().optional(), email: z.string().email().optional(), orgId: z.number().optional(), unitId: z.number().optional() }))
       .mutation(async ({ input }) => { await createCliente(input as any); return { success: true }; }),
@@ -237,8 +239,8 @@ export const appRouter = router({
       .input(z.object({ periodo: z.string().optional(), colaboradorId: z.number().optional(), orgId: z.number().optional() }).optional())
       .query(({ input }) => getComissoes(input ?? {})),
     calcularDoMes: protectedProcedure
-      .input(z.object({ periodo: z.string() }))
-      .query(({ input }) => calcularComissoesDoMes(input.periodo)),
+      .input(z.object({ periodo: z.string(), orgId: z.number().optional() }))
+      .query(({ input }) => calcularComissoesDoMes(input.periodo, input.orgId)),
     salvar: protectedProcedure
       .input(z.object({ colaboradorId: z.number(), periodo: z.string(), faturamentoBruto: z.string(), valorComissao: z.string(), bonus: z.string().optional(), orgId: z.number().optional(), unitId: z.number().optional() }))
       .mutation(async ({ input }) => { await upsertComissao(input as any); return { success: true }; }),
@@ -276,8 +278,8 @@ export const appRouter = router({
       .input(z.object({ orgId: z.number().optional(), unitId: z.number().optional(), limit: z.number().optional() }).optional())
       .query(({ input }) => getRelatoriosSemanais(input ?? {})),
     dadosSemana: protectedProcedure
-      .input(z.object({ semanaInicio: z.string(), semanaFim: z.string() }))
-      .query(({ input }) => getRelatorioSemanalDados(input.semanaInicio, input.semanaFim)),
+      .input(z.object({ semanaInicio: z.string(), semanaFim: z.string(), orgId: z.number().optional() }))
+      .query(({ input }) => getRelatorioSemanalDados(input.semanaInicio, input.semanaFim, input.orgId)),
     criarSemanal: protectedProcedure
       .input(z.object({ semanaInicio: z.string(), semanaFim: z.string(), faturamentoTotal: z.string().optional(), atendimentosTotal: z.number().optional(), clientesNovos: z.number().optional(), ticketMedio: z.string().optional(), comentarios: z.string().optional(), orgId: z.number().optional(), unitId: z.number().optional() }))
       .mutation(async ({ input }) => { await createRelatorioSemanal(input as any); return { success: true }; }),

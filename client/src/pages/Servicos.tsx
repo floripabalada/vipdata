@@ -40,7 +40,7 @@ export default function Servicos() {
   // Dados reais: dimensão de produtos (acumulado total)
   const { data: dimensao, isLoading: loadingDim } = trpc.servicos.list.useQuery(orgFilter);
   // Dados por período (mês seleccionado)
-  const { data: comStats, isLoading: loadingStats } = trpc.servicos.comStats.useQuery({ dataInicio, dataFim });
+  const { data: comStats, isLoading: loadingStats } = trpc.servicos.comStats.useQuery({ dataInicio, dataFim, ...orgFilter });
 
   const totalServicos = dimensao?.length ?? 0;
   const totalFaturamento = (comStats ?? []).reduce((s: number, r: any) => s + Number(r.faturamento), 0);

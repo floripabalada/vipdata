@@ -285,19 +285,21 @@ export async function getRankingColaboradoresCompleto(filters: { dataInicio: str
 }
 
 /** Dias trabalhados por colaborador em um mês */
-export async function getDiasTrabalhados(dataInicio: string, dataFim: string) {
+export async function getDiasTrabalhados(dataInicio: string, dataFim: string, orgId?: number) {
   const db = await getDb();
   if (!db) return [];
+  const conditions: any[] = [
+    gte(vendasApiRaw.vendaDataTs, toDateStart(dataInicio)),
+    lte(vendasApiRaw.vendaDataTs, toDateEnd(dataFim)),
+    ne(vendasApiRaw.colaboradorNome, ""),
+  ];
+  if (orgId != null) conditions.push(eq(vendasApiRaw.orgId, orgId));
   return db.select({
     colaboradorNome: vendasApiRaw.colaboradorNome,
     diasTrabalhados: sql<number>`COUNT(DISTINCT DATE(${vendasApiRaw.vendaDataTs}))`,
   })
     .from(vendasApiRaw)
-    .where(and(
-      gte(vendasApiRaw.vendaDataTs, toDateStart(dataInicio)),
-      lte(vendasApiRaw.vendaDataTs, toDateEnd(dataFim)),
-      ne(vendasApiRaw.colaboradorNome, ""),
-    ))
+    .where(and(...conditions))
     .groupBy(vendasApiRaw.colaboradorNome)
     .orderBy(vendasApiRaw.colaboradorNome);
 }
@@ -311,9 +313,14 @@ export async function getServicos(filters?: { orgId?: number; unitId?: number; a
   return db.select().from(dimensaoProdutos).orderBy(desc(dimensaoProdutos.totalFaturamento));
 }
 
-export async function getServicosComStats(dataInicio: string, dataFim: string) {
+export async function getServicosComStats(dataInicio: string, dataFim: string, orgId?: number) {
   const db = await getDb();
   if (!db) return [];
+  const conditions: any[] = [
+    gte(vendasApiRaw.vendaDataTs, toDateStart(dataInicio)),
+    lte(vendasApiRaw.vendaDataTs, toDateEnd(dataFim)),
+  ];
+  if (orgId != null) conditions.push(eq(vendasApiRaw.orgId, orgId));
   return db.select({
     produto: vendasApiRaw.produto,
     qtdVendas: sql<number>`COUNT(*)`,
@@ -323,10 +330,7 @@ export async function getServicosComStats(dataInicio: string, dataFim: string) {
     clientesUnicos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.clienteId})`,
   })
     .from(vendasApiRaw)
-    .where(and(
-      gte(vendasApiRaw.vendaDataTs, toDateStart(dataInicio)),
-      lte(vendasApiRaw.vendaDataTs, toDateEnd(dataFim)),
-    ))
+    .where(and(...conditions))
     .groupBy(vendasApiRaw.produto)
     .orderBy(sql`SUM(${vendasApiRaw.valorBruto}) DESC`);
 }
@@ -429,29 +433,34 @@ export async function getClienteStats(orgId?: number, unitId?: number) {
 }
 
 /** Clientes novos por mês (para análise de coorte) */
-export async function getClientesNovosPorMes(meses: number = 6) {
+export async function getClientesNovosPorMes(meses: number = 6, orgId?: number) {
   const db = await getDb();
   if (!db) return [];
+  const conditions: any[] = [gte(vendasApiRaw.vendaDataTs, sql`DATE_SUB(NOW(), INTERVAL ${meses} MONTH)`)];
+  if (orgId != null) conditions.push(eq(vendasApiRaw.orgId, orgId));
   return db.select({
     mes: sql<string>`DATE_FORMAT(${vendasApiRaw.vendaDataTs}, '%Y-%m')`,
     clientesNovos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.clienteId})`,
   })
     .from(vendasApiRaw)
-    .where(gte(vendasApiRaw.vendaDataTs, sql`DATE_SUB(NOW(), INTERVAL ${meses} MONTH)`))
+    .where(and(...conditions))
     .groupBy(sql`DATE_FORMAT(${vendasApiRaw.vendaDataTs}, '%Y-%m')`)
     .orderBy(sql`DATE_FORMAT(${vendasApiRaw.vendaDataTs}, '%Y-%m')`);
 }
 
-/** Retenção: clientes que voltaram no mês seguinte */
-export async function getRetencaoMensal() {
+//** Retenção: clientes que voltaram no mês seguinte */
+export async function getRetencaoMensal(orgId?: number) {
   const db = await getDb();
   if (!db) return [];
+  const conditions: any[] = [];
+  if (orgId != null) conditions.push(eq(dimensaoClientes.orgId, orgId));
   return db.select({
     mes: sql<string>`DATE_FORMAT(${dimensaoClientes.primeiraVenda}, '%Y-%m')`,
     total: sql<number>`COUNT(*)`,
     retornaram: sql<number>`SUM(CASE WHEN ${dimensaoClientes.totalVisitas} > 1 THEN 1 ELSE 0 END)`,
   })
     .from(dimensaoClientes)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
     .groupBy(sql`DATE_FORMAT(${dimensaoClientes.primeiraVenda}, '%Y-%m')`)
     .orderBy(sql`DATE_FORMAT(${dimensaoClientes.primeiraVenda}, '%Y-%m') DESC`)
     .limit(12);
@@ -700,12 +709,18 @@ export async function getComissoes(filters: { periodo?: string; colaboradorId?: 
 }
 
 /** Calcula comissões automaticamente a partir das vendas raw */
-export async function calcularComissoesDoMes(periodo: string) {
+export async function calcularComissoesDoMes(periodo: string, orgId?: number) {
   const db = await getDb();
   if (!db) return [];
   const [ano, mes] = periodo.split("-");
   const dataInicio = `${ano}-${mes}-01`;
   const dataFim = `${ano}-${mes}-31`;
+  const conditions: any[] = [
+    gte(vendasApiRaw.vendaDataTs, toDateStart(dataInicio)),
+    lte(vendasApiRaw.vendaDataTs, toDateEnd(dataFim)),
+    ne(vendasApiRaw.colaboradorNome, ""),
+  ];
+  if (orgId != null) conditions.push(eq(vendasApiRaw.orgId, orgId));
   return db.select({
     colaboradorNome: vendasApiRaw.colaboradorNome,
     colaboradorId: vendasApiRaw.colaboradorId,
@@ -715,11 +730,7 @@ export async function calcularComissoesDoMes(periodo: string) {
     ticketMedio: sql<number>`CASE WHEN COUNT(*) > 0 THEN SUM(${vendasApiRaw.valorBruto}) / COUNT(*) ELSE 0 END`,
   })
     .from(vendasApiRaw)
-    .where(and(
-      gte(vendasApiRaw.vendaDataTs, toDateStart(dataInicio)),
-      lte(vendasApiRaw.vendaDataTs, toDateEnd(dataFim)),
-      ne(vendasApiRaw.colaboradorNome, ""),
-    ))
+    .where(and(...conditions))
     .groupBy(vendasApiRaw.colaboradorNome, vendasApiRaw.colaboradorId)
     .orderBy(sql`SUM(${vendasApiRaw.valorBruto}) DESC`);
 }
@@ -795,14 +806,14 @@ export async function getRelatoriosSemanais(filters: { orgId?: number; unitId?: 
 }
 
 /** Gera dados de relatório semanal a partir das vendas raw */
-export async function getRelatorioSemanalDados(semanaInicio: string, semanaFim: string) {
+export async function getRelatorioSemanalDados(semanaInicio: string, semanaFim: string, orgId?: number) {
   const db = await getDb();
   if (!db) return null;
   const [kpis, porColaborador, porProduto, porPagamento] = await Promise.all([
-    getDashboardKpis({ dataInicio: semanaInicio, dataFim: semanaFim }),
-    getFaturamentoPorColaborador({ dataInicio: semanaInicio, dataFim: semanaFim }),
-    getFaturamentoPorProduto(semanaInicio, semanaFim),
-    getFaturamentoPorPagamento(semanaInicio, semanaFim),
+    getDashboardKpis({ dataInicio: semanaInicio, dataFim: semanaFim, orgId }),
+    getFaturamentoPorColaborador({ dataInicio: semanaInicio, dataFim: semanaFim, orgId }),
+    getFaturamentoPorProduto(semanaInicio, semanaFim, orgId),
+    getFaturamentoPorPagamento(semanaInicio, semanaFim, orgId),
   ]);
   return { kpis, porColaborador, porProduto, porPagamento };
 }

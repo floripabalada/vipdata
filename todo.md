@@ -193,3 +193,9 @@
 - [x] Corrigir responsividade das páginas de gestão (Colaboradores, Comissões, Serviços, Calendário)
 - [x] Corrigir responsividade das páginas de configuração e Ranking de Rede
 - [x] Garantir compatibilidade cross-browser (Chrome, Firefox, Safari, Edge)
+
+## Auditoria de Integridade de Dados por Unidade
+- [ ] Auditar todos os endpoints tRPC para verificar filtro de orgId
+- [ ] Auditar todas as funções db.ts para verificar filtro de orgId
+- [ ] Auditar todas as páginas frontend para verificar que passam orgId
+- [ ] Corrigir endpoints/funções que não filtram por orgId correctamente

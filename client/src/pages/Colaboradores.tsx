@@ -120,7 +120,7 @@ export default function Colaboradores() {
   const { activeOrgId } = useUnit();
   const orgFilter = activeOrgId ? { orgId: activeOrgId } : {};
   const { data: lista, isLoading, refetch } = trpc.colaboradores.list.useQuery({ ativo: true, ...orgFilter });
-  const { data: folgas, refetch: refetchFolgas } = trpc.folgas.list.useQuery({ mes: mesFolgas });
+  const { data: folgas, refetch: refetchFolgas } = trpc.folgas.list.useQuery({ mes: mesFolgas, ...orgFilter });
   const deleteFolga = trpc.folgas.delete.useMutation({
     onSuccess: () => { toast.success("Folga removida"); refetchFolgas(); },
     onError: () => toast.error("Erro ao remover folga"),

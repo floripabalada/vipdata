@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { useUnit } from "@/contexts/UnitContext";
 import { toast } from "sonner";
 import { useForm } from "react-hook-form";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, isSameDay, isSameMonth, addMonths, subMonths } from "date-fns";
@@ -58,10 +59,12 @@ function NovoFeriadoDialog({ open, onClose, onSuccess }: { open: boolean; onClos
 export default function Calendario() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [feriadoOpen, setFeriadoOpen] = useState(false);
+  const { activeOrgId } = useUnit();
+  const orgFilter = activeOrgId ? { orgId: activeOrgId } : {};
 
   const mesStr = format(currentDate, "yyyy-MM");
-  const { data: folgas } = trpc.folgas.list.useQuery({ mes: mesStr });
-  const { data: feriados, refetch: refetchFeriados } = trpc.feriados.list.useQuery({});
+  const { data: folgas } = trpc.folgas.list.useQuery({ mes: mesStr, ...orgFilter });
+  const { data: feriados, refetch: refetchFeriados } = trpc.feriados.list.useQuery(orgFilter);
 
   const dias = useMemo(() => {
     const inicio = startOfMonth(currentDate);
