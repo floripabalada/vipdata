@@ -181,4 +181,12 @@ describe("protected routes", () => {
       caller.sync.triggerAllSync()
     ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
+
+  it("clientes.raioX lança UNAUTHORIZED para utilizador não autenticado", async () => {
+    const { ctx } = createUnauthContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(
+      caller.clientes.raioX({ dataInicio: "2025-01-01", dataFim: "2025-01-31" })
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  });
 });

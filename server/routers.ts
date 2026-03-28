@@ -20,6 +20,7 @@ import {
   getRelatoriosSemanais, getRelatorioSemanalDados, createRelatorioSemanal, updateRelatorioSemanal,
   createAuditLog, getAuditLog,
   getMetas, upsertMeta, deleteMeta, verificarMetasENotificar,
+  getRaioXClientes,
 } from "./db";
 import { TRPCError } from "@trpc/server";
 import { auditVendas, syncVendas, updateDimensoes, getSyncStats, getSyncHistory } from "./sync";
@@ -185,6 +186,19 @@ export const appRouter = router({
     update: protectedProcedure
       .input(z.object({ id: z.number(), nome: z.string().optional(), telefone: z.string().optional(), status: z.enum(["ativo", "em_risco", "perdido", "novo"]).optional() }))
       .mutation(async ({ input }) => { const { id, ...data } = input; await updateCliente(id, data as any); return { success: true }; }),
+    raioX: protectedProcedure
+      .input(z.object({
+        orgId: z.number().optional(),
+        dataInicio: z.string(),
+        dataFim: z.string(),
+      }))
+      .query(async ({ input }) => {
+        return getRaioXClientes({
+          orgId: input.orgId,
+          dataInicio: new Date(input.dataInicio),
+          dataFim: new Date(input.dataFim),
+        });
+      }),
   }),
 
   // ─── DASHBOARD ──────────────────────────────────────────────────────────

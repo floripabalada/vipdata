@@ -30,6 +30,7 @@ import {
 import OrgSelector from "@/components/OrgSelector";
 import { trpc } from "@/lib/trpc";
 import {
+  Activity,
   BarChart3,
   CalendarDays,
   ChevronDown,
@@ -64,6 +65,7 @@ const navGroups = [
     label: "Análise",
     items: [
       { title: "Clientes", url: "/clientes", icon: Users },
+      { title: "Raio X — Clientes", url: "/raio-x-clientes", icon: Activity },
       { title: "Faturamento", url: "/faturamento", icon: DollarSign },
       { title: "Relatórios", url: "/relatorios", icon: FileBarChart },
     ],

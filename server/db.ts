@@ -1115,3 +1115,320 @@ export async function getFaturamentoMensal6Meses(orgId?: number) {
     clientes: Number(r.clientes ?? 0),
   }));
 }
+
+// ─── RAIO X CLIENTES ─────────────────────────────────────────────────────────
+
+/**
+ * Calcula todos os indicadores do Raio X — Clientes para uma janela de período.
+ * Usa SQL nativo para compatibilidade total com TiDB (camelCase, GROUP BY alias).
+ *
+ * Definições:
+ *  - Activo (60d): cliente com visita nos últimos 60 dias (relativo à REF = fim do período)
+ *  - Perdido: cliente com última visita > 90 dias antes da REF (e que veio ao menos 2x nos 12m)
+ *  - Em risco: última visita entre 46 e 90 dias antes da REF
+ *  - Novo: 1ª visita histórica dentro do período
+ *  - One-Shot: cliente com apenas 1 visita no histórico de 12m
+ *  - Resgatado: cliente que estava perdido e voltou no período
+ */
+export async function getRaioXClientes(opts: {
+  orgId?: number;
+  dataInicio: Date;
+  dataFim: Date;
+}) {
+  const db = await getDb();
+  if (!db) return null;
+
+  const { orgId, dataInicio, dataFim } = opts;
+  const orgFilter = orgId != null ? `AND orgId = ${Number(orgId)}` : '';
+  const inicio = dataInicio.toISOString().slice(0, 10);
+  const fim = dataFim.toISOString().slice(0, 10);
+
+  // ── 1. Sinais da base ──────────────────────────────────────────────────────
+  // Última visita de cada cliente (histórico completo)
+  const sinaisResult = await db.execute(sql.raw(`
+    SELECT
+      COUNT(DISTINCT CASE WHEN DATEDIFF('${fim}', ultimaVisita) <= 60 THEN clienteId END) AS ativos60d,
+      COUNT(DISTINCT CASE WHEN DATEDIFF('${fim}', ultimaVisita) > 90 AND totalVisitas12m >= 2 THEN clienteId END) AS perdidos,
+      COUNT(DISTINCT CASE WHEN DATEDIFF('${fim}', ultimaVisita) BETWEEN 46 AND 90 THEN clienteId END) AS emRisco,
+      COUNT(DISTINCT CASE WHEN primeiraVisita BETWEEN '${inicio}' AND '${fim}' THEN clienteId END) AS novos,
+      COUNT(DISTINCT CASE WHEN totalVisitas12m = 1 AND DATEDIFF('${fim}', ultimaVisita) <= 60 THEN clienteId END) AS oneShotUrgente,
+      COUNT(DISTINCT clienteId) AS totalBase
+    FROM (
+      SELECT
+        clienteId,
+        MAX(DATE(vendaDataTs)) AS ultimaVisita,
+        MIN(DATE(vendaDataTs)) AS primeiraVisita,
+        COUNT(DISTINCT DATE(vendaDataTs)) AS totalVisitas12m
+      FROM vendas_api_raw
+      WHERE clienteId IS NOT NULL
+        AND vendaDataTs >= DATE_SUB('${fim}', INTERVAL 12 MONTH)
+        ${orgFilter}
+      GROUP BY clienteId
+    ) base
+  `)) as any;
+
+  // ── 2. Resgatados no período (estavam perdidos, voltaram) ──────────────────
+  const resgatadosResult = await db.execute(sql.raw(`
+    SELECT COUNT(DISTINCT v.clienteId) AS resgatados
+    FROM vendas_api_raw v
+    WHERE v.clienteId IS NOT NULL
+      AND DATE(v.vendaDataTs) BETWEEN '${inicio}' AND '${fim}'
+      ${orgFilter}
+      AND v.clienteId IN (
+        SELECT clienteId FROM (
+          SELECT clienteId, MAX(DATE(vendaDataTs)) AS ultimaAntes
+          FROM vendas_api_raw
+          WHERE clienteId IS NOT NULL
+            AND DATE(vendaDataTs) < '${inicio}'
+            ${orgFilter}
+          GROUP BY clienteId
+          HAVING DATEDIFF('${inicio}', ultimaAntes) > 90
+        ) perdidosAntes
+      )
+  `)) as any;
+
+  // ── 3. Actividade do período ───────────────────────────────────────────────
+  const atividadeResult = await db.execute(sql.raw(`
+    SELECT
+      COUNT(DISTINCT clienteId) AS clientesUnicos,
+      COUNT(DISTINCT CASE WHEN primeiraVisita BETWEEN '${inicio}' AND '${fim}' THEN clienteId END) AS novosNoPeriodo,
+      COUNT(DISTINCT CASE WHEN DATEDIFF('${fim}', ultimaVisita) <= 60 THEN clienteId END) AS ativosNaJanela
+    FROM (
+      SELECT
+        clienteId,
+        MAX(DATE(vendaDataTs)) AS ultimaVisita,
+        MIN(DATE(vendaDataTs)) AS primeiraVisita
+      FROM vendas_api_raw
+      WHERE clienteId IS NOT NULL
+        AND DATE(vendaDataTs) BETWEEN '${inicio}' AND '${fim}'
+        ${orgFilter}
+      GROUP BY clienteId
+    ) periodo
+  `)) as any;
+
+  // ── 4. Saúde da base (12 meses) ────────────────────────────────────────────
+  const saudeResult = await db.execute(sql.raw(`
+    SELECT
+      COUNT(DISTINCT CASE WHEN DATEDIFF('${fim}', ultimaVisita) BETWEEN 46 AND 90 THEN clienteId END) AS emRisco12m,
+      COUNT(DISTINCT CASE WHEN DATEDIFF('${fim}', ultimaVisita) > 90 AND totalVisitas12m >= 2 THEN clienteId END) AS perdidos12m,
+      COUNT(DISTINCT CASE WHEN totalVisitas12m = 1 AND DATEDIFF('${fim}', ultimaVisita) BETWEEN 46 AND 90 THEN clienteId END) AS oneShotRisco,
+      COUNT(DISTINCT CASE WHEN totalVisitas12m = 1 AND DATEDIFF('${fim}', ultimaVisita) > 90 THEN clienteId END) AS oneShotPerdido
+    FROM (
+      SELECT
+        clienteId,
+        MAX(DATE(vendaDataTs)) AS ultimaVisita,
+        COUNT(DISTINCT DATE(vendaDataTs)) AS totalVisitas12m
+      FROM vendas_api_raw
+      WHERE clienteId IS NOT NULL
+        AND vendaDataTs >= DATE_SUB('${fim}', INTERVAL 12 MONTH)
+        ${orgFilter}
+      GROUP BY clienteId
+    ) base12m
+  `)) as any;
+
+  // ── 5. Distribuição por Perfil (Fiel/Ocasional/One-shot/Recorrente/Regular) ─
+  const perfilResult = await db.execute(sql.raw(`
+    SELECT perfil, COUNT(*) AS total
+    FROM (
+      SELECT clienteId,
+        CASE
+          WHEN totalVisitas >= 10 THEN 'Fiel'
+          WHEN totalVisitas >= 5  THEN 'Recorrente'
+          WHEN totalVisitas >= 3  THEN 'Regular'
+          WHEN totalVisitas = 2   THEN 'Ocasional'
+          ELSE 'One-shot'
+        END AS perfil
+      FROM (
+        SELECT clienteId, COUNT(DISTINCT DATE(vendaDataTs)) AS totalVisitas
+        FROM vendas_api_raw
+        WHERE clienteId IS NOT NULL
+          AND vendaDataTs >= DATE_SUB('${fim}', INTERVAL 12 MONTH)
+          ${orgFilter}
+        GROUP BY clienteId
+      ) visitas
+    ) perfis
+    GROUP BY perfil
+    ORDER BY total DESC
+  `)) as any;
+
+  // ── 6. Distribuição por Cadência (dias sem vir) ────────────────────────────
+  const cadenciaResult = await db.execute(sql.raw(`
+    SELECT cadencia, COUNT(*) AS total
+    FROM (
+      SELECT clienteId,
+        CASE
+          WHEN diasSemVir <= 30  THEN 'Mto frequente'
+          WHEN diasSemVir <= 45  THEN 'Regular'
+          WHEN diasSemVir <= 60  THEN 'Espaçando'
+          WHEN diasSemVir <= 90  THEN 'Em risco'
+          ELSE 'Perdido'
+        END AS cadencia
+      FROM (
+        SELECT clienteId, DATEDIFF('${fim}', MAX(DATE(vendaDataTs))) AS diasSemVir
+        FROM vendas_api_raw
+        WHERE clienteId IS NOT NULL
+          AND vendaDataTs >= DATE_SUB('${fim}', INTERVAL 12 MONTH)
+          ${orgFilter}
+        GROUP BY clienteId
+      ) dias
+    ) cad
+    GROUP BY cadencia
+    ORDER BY total DESC
+  `)) as any;
+
+  // ── 7. Status 12m (Saudável/Em risco/Perdido) ─────────────────────────────
+  const status12mResult = await db.execute(sql.raw(`
+    SELECT status, COUNT(*) AS total
+    FROM (
+      SELECT clienteId,
+        CASE
+          WHEN diasSemVir <= 45  THEN 'Saudável'
+          WHEN diasSemVir <= 90  THEN 'Em risco'
+          ELSE 'Perdido'
+        END AS status
+      FROM (
+        SELECT clienteId, DATEDIFF('${fim}', MAX(DATE(vendaDataTs))) AS diasSemVir
+        FROM vendas_api_raw
+        WHERE clienteId IS NOT NULL
+          AND vendaDataTs >= DATE_SUB('${fim}', INTERVAL 12 MONTH)
+          ${orgFilter}
+        GROUP BY clienteId
+      ) dias
+    ) st
+    GROUP BY status
+    ORDER BY total DESC
+  `)) as any;
+
+  // ── 8. One-Shot (clientes com apenas 1 visita) ────────────────────────────
+  const oneShotResult = await db.execute(sql.raw(`
+    SELECT
+      COUNT(DISTINCT clienteId) AS total,
+      COUNT(DISTINCT CASE WHEN diasSemVir <= 45 THEN clienteId END) AS aguardando,
+      COUNT(DISTINCT CASE WHEN diasSemVir BETWEEN 46 AND 90 THEN clienteId END) AS emRisco,
+      COUNT(DISTINCT CASE WHEN diasSemVir > 90 THEN clienteId END) AS perdido
+    FROM (
+      SELECT clienteId, DATEDIFF('${fim}', MAX(DATE(vendaDataTs))) AS diasSemVir
+      FROM vendas_api_raw
+      WHERE clienteId IS NOT NULL
+        AND vendaDataTs >= DATE_SUB('${fim}', INTERVAL 12 MONTH)
+        ${orgFilter}
+      GROUP BY clienteId
+      HAVING COUNT(DISTINCT DATE(vendaDataTs)) = 1
+    ) oneshots
+  `)) as any;
+
+  // ── 9. Novos clientes por mês (últimos 6 meses) ───────────────────────────
+  const novosMensalResult = await db.execute(sql.raw(`
+    SELECT mes, COUNT(*) AS novos
+    FROM (
+      SELECT clienteId, DATE_FORMAT(MIN(vendaDataTs), '%Y-%m') AS mes
+      FROM vendas_api_raw
+      WHERE clienteId IS NOT NULL
+        ${orgFilter}
+      GROUP BY clienteId
+      HAVING mes >= DATE_FORMAT(DATE_SUB('${fim}', INTERVAL 5 MONTH), '%Y-%m')
+        AND mes <= DATE_FORMAT('${fim}', '%Y-%m')
+    ) primeiras
+    GROUP BY mes
+    ORDER BY mes ASC
+  `)) as any;
+
+  // ── 10. Clientes novos no período — recorrentes e one-shot ────────────────
+  const novosDetalheResult = await db.execute(sql.raw(`
+    SELECT
+      COUNT(DISTINCT n.clienteId) AS totalNovos,
+      COUNT(DISTINCT CASE WHEN v2.clienteId IS NOT NULL THEN n.clienteId END) AS recorrentes,
+      COUNT(DISTINCT CASE WHEN v2.clienteId IS NULL THEN n.clienteId END) AS oneShotNovos
+    FROM (
+      SELECT clienteId
+      FROM vendas_api_raw
+      WHERE clienteId IS NOT NULL ${orgFilter}
+      GROUP BY clienteId
+      HAVING MIN(DATE(vendaDataTs)) BETWEEN '${inicio}' AND '${fim}'
+    ) n
+    LEFT JOIN (
+      SELECT DISTINCT clienteId
+      FROM vendas_api_raw
+      WHERE clienteId IS NOT NULL
+        AND DATE(vendaDataTs) > '${fim}'
+        ${orgFilter}
+    ) v2 ON n.clienteId = v2.clienteId
+  `)) as any;
+
+  // ── Normalizar resultados ──────────────────────────────────────────────────
+  const toRows = (r: any) => Array.isArray(r) ? (Array.isArray(r[0]) ? r[0] : r) : [];
+  const toRow = (r: any) => { const rows = toRows(r); return rows[0] ?? {}; };
+
+  const sinais = toRow(sinaisResult);
+  const resgatados = toRow(resgatadosResult);
+  const atividade = toRow(atividadeResult);
+  const saude = toRow(saudeResult);
+  const perfis = toRows(perfilResult);
+  const cadencias = toRows(cadenciaResult);
+  const status12m = toRows(status12mResult);
+  const oneShotData = toRow(oneShotResult);
+  const novosMensal = toRows(novosMensalResult);
+  const novosDetalhe = toRow(novosDetalheResult);
+
+  const totalBase = Number(sinais.totalBase ?? 0);
+
+  return {
+    periodo: { inicio, fim },
+    sinais: {
+      ativos60d: Number(sinais.ativos60d ?? 0),
+      perdidos: Number(sinais.perdidos ?? 0),
+      emRisco: Number(sinais.emRisco ?? 0),
+      novos: Number(sinais.novos ?? 0),
+      oneShotUrgente: Number(sinais.oneShotUrgente ?? 0),
+      resgatados: Number(resgatados.resgatados ?? 0),
+      totalBase,
+    },
+    atividade: {
+      clientesUnicos: Number(atividade.clientesUnicos ?? 0),
+      novosNoPeriodo: Number(atividade.novosNoPeriodo ?? 0),
+      ativosNaJanela: Number(atividade.ativosNaJanela ?? 0),
+      resgatados: Number(resgatados.resgatados ?? 0),
+    },
+    saude: {
+      emRisco12m: Number(saude.emRisco12m ?? 0),
+      perdidos12m: Number(saude.perdidos12m ?? 0),
+      oneShotRisco: Number(saude.oneShotRisco ?? 0),
+      oneShotPerdido: Number(saude.oneShotPerdido ?? 0),
+    },
+    distribuicoes: {
+      porPerfil: (perfis as any[]).map(r => ({
+        label: String(r.perfil),
+        total: Number(r.total),
+        pct: totalBase > 0 ? Math.round((Number(r.total) / totalBase) * 100) : 0,
+      })),
+      porCadencia: (cadencias as any[]).map(r => ({
+        label: String(r.cadencia),
+        total: Number(r.total),
+        pct: totalBase > 0 ? Math.round((Number(r.total) / totalBase) * 100) : 0,
+      })),
+      status12m: (status12m as any[]).map(r => ({
+        label: String(r.status),
+        total: Number(r.total),
+        pct: totalBase > 0 ? Math.round((Number(r.total) / totalBase) * 100) : 0,
+      })),
+      oneShot: {
+        total: Number(oneShotData.total ?? 0),
+        aguardando: Number(oneShotData.aguardando ?? 0),
+        emRisco: Number(oneShotData.emRisco ?? 0),
+        perdido: Number(oneShotData.perdido ?? 0),
+      },
+    },
+    novosNoPeriodo: {
+      total: Number(novosDetalhe.totalNovos ?? 0),
+      recorrentes: Number(novosDetalhe.recorrentes ?? 0),
+      oneShotNovos: Number(novosDetalhe.oneShotNovos ?? 0),
+      saudeAquisicao: totalBase > 0
+        ? Math.round((Number(novosDetalhe.totalNovos ?? 0) / totalBase) * 100)
+        : 0,
+    },
+    novosMensal: (novosMensal as any[]).map(r => ({
+      mes: String(r.mes),
+      novos: Number(r.novos),
+    })),
+  };
+}

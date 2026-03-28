@@ -11,6 +11,7 @@ import VipLayout from "./components/VipLayout";
 import Dashboard from "./pages/Dashboard";
 import DashboardMensal from "./pages/DashboardMensal";
 import Clientes from "./pages/Clientes";
+import RaioXClientes from "./pages/RaioXClientes";
 import Colaboradores from "./pages/Colaboradores";
 import Comissoes from "./pages/Comissoes";
 import Faturamento from "./pages/Faturamento";
@@ -30,6 +31,7 @@ function Router() {
         <Route path="/" component={Dashboard} />
         <Route path="/dashboard-mensal" component={DashboardMensal} />
         <Route path="/clientes" component={Clientes} />
+        <Route path="/raio-x-clientes" component={RaioXClientes} />
         <Route path="/colaboradores" component={Colaboradores} />
         <Route path="/comissoes" component={Comissoes} />
         <Route path="/faturamento" component={Faturamento} />

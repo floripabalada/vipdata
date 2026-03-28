@@ -217,3 +217,10 @@
 - [x] Endpoint getFaturamentoMensal6Meses no db.ts
 - [x] Endpoint tRPC dashboard.faturamentoMensal6Meses no routers.ts
 - [x] Gráfico de barras agrupadas (Faturamento + Atendimentos + Ticket Médio) no Dashboard
+
+## Raio X — Clientes
+- [x] Funções backend getRaioXClientes (sinais, saúde, distribuições, novos, gráfico mensal)
+- [x] Endpoint tRPC clientes.raioX no routers.ts
+- [x] Página RaioXClientes.tsx com todas as secções visuais
+- [x] Rota /raio-x-clientes e item de menu abaixo de Clientes
+- [x] Teste vitest clientes.raioX UNAUTHORIZED (29 testes passando)
