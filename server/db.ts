@@ -456,7 +456,7 @@ export async function getFaturamentoDiario(filters: { dataInicio: string; dataFi
   ];
   if (filters.colaboradorNome) conditions.push(eq(vendasApiRaw.colaboradorNome, filters.colaboradorNome));
   return db.select({
-    dia: sql<string>`DATE(CONVERT_TZ(${vendasApiRaw.vendaDataTs}, '+00:00', '-03:00'))`,
+    dia: sql<string>`DATE(DATE_ADD(${vendasApiRaw.vendaDataTs}, INTERVAL -3 HOUR))`,
     faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
     faturamentoLiquido: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     atendimentos: sql<number>`COUNT(*)`,
@@ -464,8 +464,8 @@ export async function getFaturamentoDiario(filters: { dataInicio: string; dataFi
   })
     .from(vendasApiRaw)
     .where(and(...conditions))
-    .groupBy(sql`DATE(CONVERT_TZ(${vendasApiRaw.vendaDataTs}, '+00:00', '-03:00'))`)
-    .orderBy(sql`DATE(CONVERT_TZ(${vendasApiRaw.vendaDataTs}, '+00:00', '-03:00'))`);
+    .groupBy(sql`DATE(DATE_ADD(${vendasApiRaw.vendaDataTs}, INTERVAL -3 HOUR))`)
+    .orderBy(sql`DATE(DATE_ADD(${vendasApiRaw.vendaDataTs}, INTERVAL -3 HOUR))`);
 }
 
 export async function getFaturamentoPorColaborador(filters: { dataInicio: string; dataFim: string; orgId?: number; unitId?: number }) {
@@ -496,7 +496,7 @@ export async function getFaturamentoMensal(meses: number = 12) {
   const db = await getDb();
   if (!db) return [];
   return db.select({
-    mes: sql<string>`DATE_FORMAT(CONVERT_TZ(${vendasApiRaw.vendaDataTs}, '+00:00', '-03:00'), '%Y-%m')`,
+    mes: sql<string>`DATE_FORMAT(DATE_ADD(${vendasApiRaw.vendaDataTs}, INTERVAL -3 HOUR), '%Y-%m')`,
     faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
     faturamentoLiquido: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     atendimentos: sql<number>`COUNT(*)`,
@@ -505,8 +505,8 @@ export async function getFaturamentoMensal(meses: number = 12) {
   })
     .from(vendasApiRaw)
     .where(gte(vendasApiRaw.vendaDataTs, sql`DATE_SUB(NOW(), INTERVAL ${meses} MONTH)`))
-    .groupBy(sql`DATE_FORMAT(CONVERT_TZ(${vendasApiRaw.vendaDataTs}, '+00:00', '-03:00'), '%Y-%m')`)
-    .orderBy(sql`DATE_FORMAT(CONVERT_TZ(${vendasApiRaw.vendaDataTs}, '+00:00', '-03:00'), '%Y-%m')`);
+    .groupBy(sql`DATE_FORMAT(DATE_ADD(${vendasApiRaw.vendaDataTs}, INTERVAL -3 HOUR), '%Y-%m')`)
+    .orderBy(sql`DATE_FORMAT(DATE_ADD(${vendasApiRaw.vendaDataTs}, INTERVAL -3 HOUR), '%Y-%m')`);
 }
 
 /** Faturamento por produto/serviço no período */

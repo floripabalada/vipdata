@@ -104,3 +104,6 @@
 - [x] Campo orgId adicionado à tabela vendas_api_raw para identificar origem dos dados
 - [x] Sincronização suporta múltiplas unidades (cada org tem apiUnidadeId e apiHash próprios)
 - [x] Todas as páginas usam useUnit() e passam orgId nas queries
+
+## Correcção CONVERT_TZ incompatível com TiDB
+- [x] Substituir CONVERT_TZ() por DATE_ADD(col, INTERVAL -3 HOUR) compatível com TiDB em todas as queries do db.ts
