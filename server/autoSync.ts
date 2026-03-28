@@ -22,6 +22,9 @@ export interface UnitSyncStatus {
   insertedCount: number;
   fetchedCount: number;
   durationMs: number | null;
+  currentBlock: string | null;   // bloco mensal actual (ex: "2024-03")
+  totalBlocks: number | null;    // total de blocos mensais a processar
+  completedBlocks: number;       // blocos já processados
 }
 
 // Mapa orgId → estado actual
@@ -57,6 +60,9 @@ export async function initSyncStatusMap(): Promise<void> {
         insertedCount: 0,
         fetchedCount: 0,
         durationMs: null,
+        currentBlock: null,
+        totalBlocks: null,
+        completedBlocks: 0,
       });
     }
     console.log(`[autoSync] Estado inicializado para ${activeOrgs.length} unidades activas.`);
@@ -116,6 +122,7 @@ export async function syncOneUnitById(orgId: number): Promise<void> {
       orgId: org.id, orgNome: org.nome, apiUnidadeId: org.apiUnidadeId ?? "",
       status: "idle", lastRunAt: null, lastError: null,
       insertedCount: 0, fetchedCount: 0, durationMs: null,
+      currentBlock: null, totalBlocks: null, completedBlocks: 0,
     });
   }
   isJobRunning = true;
@@ -202,6 +209,7 @@ export async function syncOneUnitByIdFull(orgId: number): Promise<void> {
       orgId: org.id, orgNome: org.nome, apiUnidadeId: org.apiUnidadeId ?? "",
       status: "idle", lastRunAt: null, lastError: null,
       insertedCount: 0, fetchedCount: 0, durationMs: null,
+      currentBlock: null, totalBlocks: null, completedBlocks: 0,
     });
   }
   isJobRunning = true;
@@ -255,12 +263,15 @@ export async function runFullHistorySync(): Promise<void> {
       .select({ id: orgs.id, nome: orgs.nome, apiUnidadeId: orgs.apiUnidadeId, apiHash: orgs.apiHash })
       .from(orgs)
       .where(eq(orgs.status, "active"));
+
+    // Garantir que todas as orgs estão no mapa
     for (const org of activeOrgs) {
       if (!syncStatusMap.has(org.id)) {
         syncStatusMap.set(org.id, {
           orgId: org.id, orgNome: org.nome, apiUnidadeId: org.apiUnidadeId ?? "",
           status: "idle", lastRunAt: null, lastError: null,
           insertedCount: 0, fetchedCount: 0, durationMs: null,
+          currentBlock: null, totalBlocks: null, completedBlocks: 0,
         });
       } else {
         const entry = syncStatusMap.get(org.id)!;
@@ -268,21 +279,45 @@ export async function runFullHistorySync(): Promise<void> {
         entry.apiUnidadeId = org.apiUnidadeId ?? "";
       }
     }
-    // Executa sequencialmente para não sobrecarregar a API externa
-    for (const org of activeOrgs) {
+
+    let successCount = 0;
+    let errorCount = 0;
+    const totalOrgs = activeOrgs.length;
+
+    // Executa SEQUENCIALMENTE — uma unidade de cada vez
+    for (let i = 0; i < activeOrgs.length; i++) {
+      const org = activeOrgs[i];
       const { inicio, fim } = getFullHistoryRange();
       const status = syncStatusMap.get(org.id)!;
       status.status = "running";
       status.lastError = null;
       const t0 = Date.now();
+
+      console.log(`[autoSync] Histórico [${i + 1}/${totalOrgs}]: ${org.nome} — importando blocos mensais de ${inicio} a ${fim}`);
+
+      // Calcular total de blocos mensais para progresso
+      const startDate = new Date("2014-01-01T00:00:00-03:00");
+      const endDate = new Date();
+      const totalMonths = (endDate.getFullYear() - startDate.getFullYear()) * 12 + (endDate.getMonth() - startDate.getMonth()) + 1;
+      status.totalBlocks = totalMonths;
+      status.completedBlocks = 0;
+      status.currentBlock = null;
+
       try {
-        console.log(`[autoSync] Histórico: ${org.nome} — importando em blocos mensais de ${inicio} a ${fim}`);
         const result = await syncVendasChunked(
           inicio, fim,
           undefined, org.id, undefined,
           org.apiUnidadeId ?? undefined,
           org.apiHash ?? undefined,
-          (msg) => console.log(`[autoSync] ${org.nome}: ${msg}`)
+          (msg) => {
+            console.log(`[autoSync] ${org.nome}: ${msg}`);
+            // Extrair o bloco mensal da mensagem (ex: "Processando 2024-03-01 → 2024-03-31...")
+            const match = msg.match(/(\d{4}-\d{2})-\d{2}/);
+            if (match) {
+              status.currentBlock = match[1]; // ex: "2024-03"
+              status.completedBlocks++;
+            }
+          }
         );
         await updateDimensoes(inicio, fim, org.id, undefined);
         status.status = result.ok ? "success" : "error";
@@ -290,20 +325,43 @@ export async function runFullHistorySync(): Promise<void> {
         status.insertedCount = result.total_inserted;
         status.fetchedCount = result.total_fetched;
         status.durationMs = Date.now() - t0;
+        status.currentBlock = null;
         status.lastError = result.errors.length > 0 ? result.errors.slice(0, 3).join(" | ") : null;
-        console.log(`[autoSync] Histórico completo: ${org.nome} — ${result.total_inserted} registos em ${result.chunks} blocos mensais`);
+        if (result.ok) {
+          successCount++;
+          console.log(`[autoSync] ✅ [${i + 1}/${totalOrgs}] ${org.nome} — ${result.total_inserted} registos, ${result.chunks} blocos, ${Math.round((Date.now() - t0) / 1000)}s`);
+        } else {
+          errorCount++;
+          console.warn(`[autoSync] ⚠️ [${i + 1}/${totalOrgs}] ${org.nome} — ${result.errors.length} erros: ${result.errors.slice(0, 2).join(" | ")}`);
+        }
       } catch (err: unknown) {
+        errorCount++;
         status.status = "error";
         status.lastRunAt = new Date();
         status.durationMs = Date.now() - t0;
+        status.currentBlock = null;
         status.lastError = err instanceof Error ? err.message : String(err);
-        console.error(`[autoSync] Erro histórico na unidade ${org.nome} (id=${org.id}):`, err);
+        console.error(`[autoSync] ❌ [${i + 1}/${totalOrgs}] ${org.nome}:`, err);
+      }
+
+      // Pausa de 3s entre unidades para não sobrecarregar a API
+      if (i < activeOrgs.length - 1) {
+        await new Promise(r => setTimeout(r, 3000));
       }
     }
-    const allStatuses = Array.from(syncStatusMap.values());
-    const successCount = allStatuses.filter((s) => s.status === "success").length;
-    const errorCount = allStatuses.filter((s) => s.status === "error").length;
-    console.log(`[autoSync] Histórico completo concluído: ${successCount} sucesso(s), ${errorCount} erro(s).`);
+
+    const durationMin = Math.round((Date.now() - lastJobStartedAt!.getTime()) / 60000);
+    console.log(`[autoSync] 🏁 Histórico completo concluído: ${successCount}/${totalOrgs} sucesso(s), ${errorCount} erro(s), ${durationMin}min total.`);
+
+    // Notificar owner com resumo
+    try {
+      const { notifyOwner } = await import("./_core/notification");
+      await notifyOwner({
+        title: `🏁 Importação Histórica Concluída`,
+        content: `${successCount}/${totalOrgs} unidades importadas com sucesso em ${durationMin} minutos. ${errorCount > 0 ? `${errorCount} unidade(s) com erro.` : "Sem erros."}`,
+      });
+    } catch { /* notificação não crítica */ }
+
   } catch (err) {
     console.error("[autoSync] Erro fatal no job histórico:", err);
   } finally {
@@ -348,6 +406,9 @@ export async function runAutoSync(): Promise<void> {if (isJobRunning) {
           insertedCount: 0,
           fetchedCount: 0,
           durationMs: null,
+          currentBlock: null,
+          totalBlocks: null,
+          completedBlocks: 0,
         });
       } else {
         // Actualizar nome caso tenha mudado

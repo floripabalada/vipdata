@@ -311,3 +311,12 @@
 - [x] Modal de criação: gestor vê unidade pré-seleccionada (não editavel); admin tem dropdown completo
 - [x] Secção "Unidades sem meta" visível apenas para admin
 - [x] Subtítulo dinâmico conforme contexto (admin vs gestor)
+
+## Validação e Reforço — Importação Histórica Completa (todas as unidades)
+
+- [ ] Adicionar pausa entre unidades (3s) para não sobrecarregar a API
+- [ ] Adicionar retry automático (2 tentativas) por bloco mensal com erro de rede
+- [ ] Persistir progresso no banco (sync_log) para retomar após reinício
+- [ ] Mostrar bloco mensal actual em tempo real no card de cada unidade
+- [ ] Notificar owner ao concluir a importação histórica completa
+- [ ] Validar que isJobRunning não bloqueia a sincronização automática diária durante histórico

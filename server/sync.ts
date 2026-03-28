@@ -663,23 +663,43 @@ export async function syncVendasChunked(
 
   for (const chunk of months) {
     onProgress?.(`Processando ${chunk.inicio} → ${chunk.fim}...`);
-    try {
-      const result = await syncVendas(
-        chunk.inicio, chunk.fim,
-        userId, orgId, unitId, unidadeId, hashOverride
-      );
-      if (result.ok) {
-        total_inserted += result.inserted_count ?? 0;
-        total_fetched += result.fetched_count ?? 0;
-        chunks++;
-      } else {
-        errors.push(`${chunk.inicio}: ${result.error}`);
+    let success = false;
+    // Retry automático: até 3 tentativas por bloco mensal (erros de rede transitórios)
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const result = await syncVendas(
+          chunk.inicio, chunk.fim,
+          userId, orgId, unitId, unidadeId, hashOverride
+        );
+        if (result.ok) {
+          total_inserted += result.inserted_count ?? 0;
+          total_fetched += result.fetched_count ?? 0;
+          chunks++;
+          success = true;
+          break;
+        } else {
+          if (attempt < 3) {
+            onProgress?.(`  Tentativa ${attempt} falhou (${result.error}), a tentar novamente...`);
+            await new Promise(r => setTimeout(r, 2000 * attempt)); // backoff: 2s, 4s
+          } else {
+            errors.push(`${chunk.inicio}: ${result.error}`);
+          }
+        }
+      } catch (err: unknown) {
+        if (attempt < 3) {
+          onProgress?.(`  Tentativa ${attempt} falhou (erro de rede), a tentar novamente...`);
+          await new Promise(r => setTimeout(r, 2000 * attempt));
+        } else {
+          errors.push(`${chunk.inicio}: ${err instanceof Error ? err.message : String(err)}`);
+        }
       }
-    } catch (err: unknown) {
-      errors.push(`${chunk.inicio}: ${err instanceof Error ? err.message : String(err)}`);
     }
-    // Pequena pausa entre blocos para não sobrecarregar a API
-    await new Promise(r => setTimeout(r, 500));
+    // Pausa entre blocos para não sobrecarregar a API
+    if (success) {
+      await new Promise(r => setTimeout(r, 300));
+    } else {
+      await new Promise(r => setTimeout(r, 1000)); // pausa maior após falha
+    }
   }
 
   return {
