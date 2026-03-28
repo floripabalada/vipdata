@@ -199,14 +199,14 @@ export const appRouter = router({
       .input(z.object({ dataInicio: z.string(), dataFim: z.string(), orgId: z.number().optional() }))
       .query(({ input }) => getRankingColaboradoresCompleto(input)),
     mensal: protectedProcedure
-      .input(z.object({ meses: z.number().optional() }).optional())
-      .query(({ input }) => getFaturamentoMensal(input?.meses ?? 12)),
+      .input(z.object({ meses: z.number().optional(), orgId: z.number().optional() }).optional())
+      .query(({ input }) => getFaturamentoMensal(input?.meses ?? 12, input?.orgId)),
     porProduto: protectedProcedure
-      .input(z.object({ dataInicio: z.string(), dataFim: z.string() }))
-      .query(({ input }) => getFaturamentoPorProduto(input.dataInicio, input.dataFim)),
+      .input(z.object({ dataInicio: z.string(), dataFim: z.string(), orgId: z.number().optional() }))
+      .query(({ input }) => getFaturamentoPorProduto(input.dataInicio, input.dataFim, input.orgId)),
     porPagamento: protectedProcedure
-      .input(z.object({ dataInicio: z.string(), dataFim: z.string() }))
-      .query(({ input }) => getFaturamentoPorPagamento(input.dataInicio, input.dataFim)),
+      .input(z.object({ dataInicio: z.string(), dataFim: z.string(), orgId: z.number().optional() }))
+      .query(({ input }) => getFaturamentoPorPagamento(input.dataInicio, input.dataFim, input.orgId)),
   }),
 
   // ─── VENDAS ─────────────────────────────────────────────────────────────

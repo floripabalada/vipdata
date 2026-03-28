@@ -352,25 +352,27 @@ export async function syncVendas(
     await db.insert(vendasApiRawTmp).values(records.slice(i, i + BATCH_SIZE));
   }
 
-  // Contar registros existentes no período antes de apagar
+  // Contar registros existentes no período antes de apagar (filtrado por orgId)
   const beforeRows = await db
     .select({ cnt: count() })
     .from(vendasApiRaw)
     .where(
       and(
         gte(vendasApiRaw.vendaDataTs, new Date(`${inicio}T00:00:00-03:00`)),
-        lte(vendasApiRaw.vendaDataTs, new Date(`${fim}T23:59:59-03:00`))
+        lte(vendasApiRaw.vendaDataTs, new Date(`${fim}T23:59:59-03:00`)),
+        orgId != null ? eq(vendasApiRaw.orgId, orgId) : undefined
       )
     );
   const beforeCount = Number(beforeRows[0]?.cnt ?? 0);
 
-  // Apagar registros do período na tabela definitiva
+  // Apagar registros do período na tabela definitiva (apenas desta unidade)
   await db
     .delete(vendasApiRaw)
     .where(
       and(
         gte(vendasApiRaw.vendaDataTs, new Date(`${inicio}T00:00:00-03:00`)),
-        lte(vendasApiRaw.vendaDataTs, new Date(`${fim}T23:59:59-03:00`))
+        lte(vendasApiRaw.vendaDataTs, new Date(`${fim}T23:59:59-03:00`)),
+        orgId != null ? eq(vendasApiRaw.orgId, orgId) : undefined
       )
     );
 
@@ -441,14 +443,15 @@ export async function updateDimensoes(
     db.select({ cnt: count() }).from(dimensaoProdutos),
   ]);
 
-  // Buscar vendas do período
+  // Buscar vendas do período (filtrado por orgId para não misturar unidades)
   const vendas = await db
     .select()
     .from(vendasApiRaw)
     .where(
       and(
         gte(vendasApiRaw.vendaDataTs, new Date(`${inicio}T00:00:00-03:00`)),
-        lte(vendasApiRaw.vendaDataTs, new Date(`${fim}T23:59:59-03:00`))
+        lte(vendasApiRaw.vendaDataTs, new Date(`${fim}T23:59:59-03:00`)),
+        orgId != null ? eq(vendasApiRaw.orgId, orgId) : undefined
       )
     );
 

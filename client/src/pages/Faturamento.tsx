@@ -119,8 +119,8 @@ export default function Faturamento() {
   const { data: diario, isLoading: loadingDiario, refetch: refetchDiario } = trpc.dashboard.diario.useQuery({ dataInicio: dates.inicio, dataFim: dates.fim, ...orgFilter });
   const { data: porColaborador, refetch: refetchColab } = trpc.dashboard.porColaborador.useQuery({ dataInicio: dates.inicio, dataFim: dates.fim, ...orgFilter });
   const { data: vendas, isLoading: loadingVendas, refetch: refetchVendas } = trpc.vendas.list.useQuery({ dataInicio: dates.inicio, dataFim: dates.fim, ...orgFilter });
-  const { data: colaboradores } = trpc.colaboradores.list.useQuery({ ativo: true });
-  const { data: servicos } = trpc.servicos.list.useQuery({ ativo: true });
+  const { data: colaboradores } = trpc.colaboradores.list.useQuery({ ativo: true, ...orgFilter });
+  const { data: servicos } = trpc.servicos.list.useQuery({ ativo: true, ...orgFilter });
 
   const chartData = useMemo(() => {
     if (!diario) return [];

@@ -143,7 +143,12 @@ export async function updateUnit(id: number, data: Partial<typeof units.$inferIn
 export async function getColaboradores(filters?: { unitId?: number; orgId?: number; ativo?: boolean }) {
   const db = await getDb();
   if (!db) return [];
-  // Retorna da dimensão de colaboradores (dados reais sincronizados)
+  // Retorna da dimensão de colaboradores (dados reais sincronizados), filtrado por orgId se fornecido
+  if (filters?.orgId) {
+    return db.select().from(dimensaoColaboradores)
+      .where(eq(dimensaoColaboradores.orgId, filters.orgId))
+      .orderBy(dimensaoColaboradores.colaboradorNome);
+  }
   return db.select().from(dimensaoColaboradores).orderBy(dimensaoColaboradores.colaboradorNome);
 }
 
@@ -350,6 +355,7 @@ export async function getClientes(filters?: { orgId?: number; unitId?: number; s
   const db = await getDb();
   if (!db) return [];
   const conditions: any[] = [];
+  if (filters?.orgId) conditions.push(eq(dimensaoClientes.orgId, filters.orgId));
   if (filters?.search) {
     conditions.push(or(
       like(dimensaoClientes.clienteNome, `%${filters.search}%`),
@@ -410,7 +416,8 @@ export async function getClienteStats(orgId?: number, unitId?: number) {
     emRisco: sql<number>`SUM(CASE WHEN ${dimensaoClientes.ultimaVenda} < DATE_SUB(NOW(), INTERVAL 45 DAY) AND ${dimensaoClientes.ultimaVenda} >= DATE_SUB(NOW(), INTERVAL 90 DAY) THEN 1 ELSE 0 END)`,
     perdidos: sql<number>`SUM(CASE WHEN ${dimensaoClientes.ultimaVenda} < DATE_SUB(NOW(), INTERVAL 90 DAY) THEN 1 ELSE 0 END)`,
     ativos: sql<number>`SUM(CASE WHEN ${dimensaoClientes.ultimaVenda} >= DATE_SUB(NOW(), INTERVAL 45 DAY) AND ${dimensaoClientes.totalVisitas} > 1 THEN 1 ELSE 0 END)`,
-  }).from(dimensaoClientes);
+  }).from(dimensaoClientes)
+  .where(orgId != null ? eq(dimensaoClientes.orgId, orgId) : undefined);
   const r = rows[0] ?? {};
   return {
     total: Number(r.total ?? 0),
@@ -552,6 +559,7 @@ export async function getFaturamentoDiario(filters: { dataInicio: string; dataFi
     lte(vendasApiRaw.vendaDataTs, toDateEnd(filters.dataFim)),
   ];
   if (filters.colaboradorNome) conditions.push(eq(vendasApiRaw.colaboradorNome, filters.colaboradorNome));
+  if (filters.orgId) conditions.push(eq(vendasApiRaw.orgId, filters.orgId));
   // TiDB requer alias explícito no SELECT para poder referenciar no GROUP BY
   return db.select({
     dia: sql<string>`LEFT(${vendasApiRaw.vendaDataText}, 10) AS dia`,
@@ -574,6 +582,7 @@ export async function getFaturamentoPorColaborador(filters: { dataInicio: string
     lte(vendasApiRaw.vendaDataTs, toDateEnd(filters.dataFim)),
     ne(vendasApiRaw.colaboradorNome, ""),
   ];
+  if (filters.orgId) conditions.push(eq(vendasApiRaw.orgId, filters.orgId));
   return db.select({
     colaboradorNome: vendasApiRaw.colaboradorNome,
     colaboradorId: vendasApiRaw.colaboradorId,
@@ -590,9 +599,11 @@ export async function getFaturamentoPorColaborador(filters: { dataInicio: string
 }
 
 /** Faturamento mensal agrupado (para dashboard mensal) */
-export async function getFaturamentoMensal(meses: number = 12) {
+export async function getFaturamentoMensal(meses: number = 12, orgId?: number) {
   const db = await getDb();
   if (!db) return [];
+  const conds: any[] = [gte(vendasApiRaw.vendaDataTs, sql`DATE_SUB(NOW(), INTERVAL ${meses} MONTH)`)];
+  if (orgId) conds.push(eq(vendasApiRaw.orgId, orgId));
   // TiDB requer alias explícito no SELECT para poder referenciar no GROUP BY
   return db.select({
     mes: sql<string>`CONCAT(SUBSTRING(${vendasApiRaw.vendaDataText},7,4),'-',SUBSTRING(${vendasApiRaw.vendaDataText},4,2)) AS mes`,
@@ -603,15 +614,20 @@ export async function getFaturamentoMensal(meses: number = 12) {
     ticketMedio: sql<number>`CASE WHEN COUNT(*) > 0 THEN SUM(${vendasApiRaw.valorBruto}) / COUNT(*) ELSE 0 END`,
   })
     .from(vendasApiRaw)
-    .where(gte(vendasApiRaw.vendaDataTs, sql`DATE_SUB(NOW(), INTERVAL ${meses} MONTH)`))
+    .where(and(...conds))
     .groupBy(sql`mes`)
     .orderBy(sql`mes`);
 }
 
 /** Faturamento por produto/serviço no período */
-export async function getFaturamentoPorProduto(dataInicio: string, dataFim: string) {
+export async function getFaturamentoPorProduto(dataInicio: string, dataFim: string, orgId?: number) {
   const db = await getDb();
   if (!db) return [];
+  const conds: any[] = [
+    gte(vendasApiRaw.vendaDataTs, toDateStart(dataInicio)),
+    lte(vendasApiRaw.vendaDataTs, toDateEnd(dataFim)),
+  ];
+  if (orgId) conds.push(eq(vendasApiRaw.orgId, orgId));
   return db.select({
     produto: vendasApiRaw.produto,
     qtdVendas: sql<number>`COUNT(*)`,
@@ -620,28 +636,27 @@ export async function getFaturamentoPorProduto(dataInicio: string, dataFim: stri
     ticketMedio: sql<number>`CASE WHEN COUNT(*) > 0 THEN SUM(${vendasApiRaw.valorBruto}) / COUNT(*) ELSE 0 END`,
   })
     .from(vendasApiRaw)
-    .where(and(
-      gte(vendasApiRaw.vendaDataTs, toDateStart(dataInicio)),
-      lte(vendasApiRaw.vendaDataTs, toDateEnd(dataFim)),
-    ))
+    .where(and(...conds))
     .groupBy(vendasApiRaw.produto)
     .orderBy(sql`SUM(${vendasApiRaw.valorBruto}) DESC`);
 }
 
 /** Faturamento por forma de pagamento */
-export async function getFaturamentoPorPagamento(dataInicio: string, dataFim: string) {
+export async function getFaturamentoPorPagamento(dataInicio: string, dataFim: string, orgId?: number) {
   const db = await getDb();
   if (!db) return [];
+  const conds: any[] = [
+    gte(vendasApiRaw.vendaDataTs, toDateStart(dataInicio)),
+    lte(vendasApiRaw.vendaDataTs, toDateEnd(dataFim)),
+  ];
+  if (orgId) conds.push(eq(vendasApiRaw.orgId, orgId));
   return db.select({
     formaPagamento: vendasApiRaw.formaPagamento,
     qtd: sql<number>`COUNT(*)`,
     faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
   })
     .from(vendasApiRaw)
-    .where(and(
-      gte(vendasApiRaw.vendaDataTs, toDateStart(dataInicio)),
-      lte(vendasApiRaw.vendaDataTs, toDateEnd(dataFim)),
-    ))
+    .where(and(...conds))
     .groupBy(vendasApiRaw.formaPagamento)
     .orderBy(sql`SUM(${vendasApiRaw.valorBruto}) DESC`);
 }
