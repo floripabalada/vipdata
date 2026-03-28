@@ -245,6 +245,16 @@
 - [x] CORRIGIDO: importação histórica agora usa syncVendasChunked (blocos mensais) em vez de uma única chamada com 6 anos de dados
 - [x] Cada bloco mensal é processado individualmente com pausa de 500ms entre blocos
 
+## Histórico Completo — Data de Início 2014
+- [x] Alterada data de início de 2020-01-01 para 2014-01-01 no autoSync.ts
+- [x] Recalcular primeiraVenda via SQL já implementado (executado após importação)
+
+## Clientes Novos — Corrigir Lógica
+- [ ] Investigar por que sistema mostra 8566 novos clientes vs 44 correcto (Joinville 01/03-26/03)
+- [ ] Corrigir definição de "cliente novo": apenas clientes cuja PRIMEIRA visita ALGUMA VEZ foi no período
+- [ ] Aplicar lógica corrigida em todo o sistema (Dashboard, Raio X, Ranking, etc.)
+- [ ] Validar que Joinville 01/03-26/03 passa de 8566 para ~44
+
 ## Date Picker Visual
 - [x] Criado componente DateRangePicker reutilizável com calendário popup (shadcn/ui Calendar + Popover)
 - [x] Substituir selectores de data no Dashboard

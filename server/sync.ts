@@ -467,12 +467,27 @@ export async function updateDimensoes(
   }
 
   for (const [clienteId, info] of Array.from(clientesMap.entries())) {
-    // Calcular stats do cliente
+    // Calcular stats do cliente (apenas com as vendas do período sincronizado)
     const clienteVendas = vendas.filter((v) => v.clienteId === clienteId);
     const totalGasto = clienteVendas.reduce((s, v) => s + Number(v.valorLiquido ?? 0), 0);
     const datas = clienteVendas.map((v) => v.vendaDataTs).filter(Boolean) as Date[];
-    const primeiraVenda = datas.length > 0 ? new Date(Math.min(...datas.map((d) => d.getTime()))) : null;
     const ultimaVenda = datas.length > 0 ? new Date(Math.max(...datas.map((d) => d.getTime()))) : null;
+
+    // CORRIGIDO: primeiraVenda = MIN de TODO o histórico do cliente no banco (não apenas do período)
+    // Isso garante que clientes antigos não aparecem como "novos" ao sincronizar um período recente
+    const primeiraVendaRows = await db
+      .select({ minData: sql<string>`MIN(${vendasApiRaw.vendaDataTs})` })
+      .from(vendasApiRaw)
+      .where(
+        and(
+          eq(vendasApiRaw.clienteId, clienteId),
+          orgId != null ? eq(vendasApiRaw.orgId, orgId) : undefined
+        )
+      );
+    const minDataStr = primeiraVendaRows[0]?.minData;
+    const primeiraVenda = minDataStr
+      ? new Date(minDataStr)
+      : (datas.length > 0 ? new Date(Math.min(...datas.map((d) => d.getTime()))) : null);
 
     await db
       .insert(dimensaoClientes)
@@ -492,7 +507,10 @@ export async function updateDimensoes(
         set: {
           clienteNome: info.nome,
           telefone: info.telefone,
-          ultimaVenda,
+          // Actualizar primeiraVenda apenas se a nova for anterior à existente
+          primeiraVenda: sql`LEAST(COALESCE(primeiraVenda, VALUES(primeiraVenda)), COALESCE(VALUES(primeiraVenda), primeiraVenda))`,
+          // Actualizar ultimaVenda apenas se a nova for posterior à existente
+          ultimaVenda: sql`GREATEST(COALESCE(ultimaVenda, VALUES(ultimaVenda)), COALESCE(VALUES(ultimaVenda), ultimaVenda))`,
           totalVisitas: clienteVendas.length,
           totalGasto: totalGasto.toFixed(2),
         },

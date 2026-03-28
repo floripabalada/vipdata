@@ -52,12 +52,13 @@ function getDateRange(): { inicio: string; fim: string } {
 
 /**
  * Alcance para sincronização histórica completa (usada na primeira carga ou reprocessamento).
- * Busca desde 2020-01-01 até hoje para garantir que todos os dados históricos são importados.
+ * Busca desde 2014-01-01 até hoje para garantir que todos os dados históricos são importados.
+ * O sistema existe desde 2014, por isso usamos essa data como ponto de partida.
  */
 function getFullHistoryRange(): { inicio: string; fim: string } {
   const now = new Date();
   const fim = now.toISOString().slice(0, 10);
-  return { inicio: "2020-01-01", fim };
+  return { inicio: "2014-01-01", fim };
 }
 
 // ─── SINCRONIZAÇÃO DE UMA UNIDADE ─────────────────────────────────────────────
@@ -139,7 +140,7 @@ async function syncOneUnit(org: {
   }
 }
 
-// Sincroniza uma unidade com alcance histórico completo (desde 2020-01-01)
+// Sincroniza uma unidade com alcance histórico completo (desde 2014-01-01)
 export async function syncOneUnitByIdFull(orgId: number): Promise<void> {
   const db = await getDb();
   if (!db) throw new Error("Base de dados não disponível");
@@ -188,7 +189,7 @@ export async function syncOneUnitByIdFull(orgId: number): Promise<void> {
   }
 }
 
-// Sincroniza TODAS as unidades com alcance histórico completo (desde 2020-01-01)
+// Sincroniza TODAS as unidades com alcance histórico completo (desde 2014-01-01)
 export async function runFullHistorySync(): Promise<void> {
   if (isJobRunning) {
     console.log("[autoSync] Job já em execução, a ignorar.");
