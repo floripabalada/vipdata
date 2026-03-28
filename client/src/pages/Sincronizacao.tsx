@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
+import { DateRangePicker } from "@/components/DateRangePicker";
 import {
   RefreshCw, Database, Users, Scissors, ShoppingBag,
   CheckCircle, XCircle, Clock, Play, Zap,
@@ -319,26 +320,11 @@ export default function Sincronizacao() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <label className="text-xs text-muted-foreground font-medium">Data Início</label>
-              <input
-                type="date"
-                value={inicio}
-                onChange={(e) => setInicio(e.target.value)}
-                className="w-full bg-background border border-border rounded-md px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs text-muted-foreground font-medium">Data Fim</label>
-              <input
-                type="date"
-                value={fim}
-                onChange={(e) => setFim(e.target.value)}
-                className="w-full bg-background border border-border rounded-md px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-            </div>
-          </div>
+          <DateRangePicker
+            startDate={inicio}
+            endDate={fim}
+            onChange={(s, e) => { setInicio(s); setFim(e); }}
+          />
 
           <div className="flex gap-3 flex-wrap">
             <Button

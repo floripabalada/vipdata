@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DateRangePicker } from "@/components/DateRangePicker";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend,
@@ -231,25 +232,12 @@ export default function RaioXClientes() {
             {selectedOrg ? ` · ${selectedOrg.nome}` : " · Toda a rede"}
           </p>
         </div>
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="flex flex-col gap-1">
-            <Label className="text-xs text-muted-foreground">De</Label>
-            <Input
-              type="date"
-              value={dataInicio}
-              onChange={e => setDataInicio(e.target.value)}
-              className="h-8 text-sm w-36"
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <Label className="text-xs text-muted-foreground">Até</Label>
-            <Input
-              type="date"
-              value={dataFim}
-              onChange={e => setDataFim(e.target.value)}
-              className="h-8 text-sm w-36"
-            />
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <DateRangePicker
+            startDate={dataInicio}
+            endDate={dataFim}
+            onChange={(s, e) => { setDataInicio(s); setDataFim(e); }}
+          />
           <Button
             variant="outline"
             size="sm"

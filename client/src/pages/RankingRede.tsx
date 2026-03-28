@@ -16,6 +16,7 @@ import { format, subDays, startOfMonth, endOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
 import { exportToExcel, exportToPdf } from "@/lib/exportUtils";
+import { DateRangePicker } from "@/components/DateRangePicker";
 
 const PERIODS = [
   { label: "Hoje", value: "today" },
@@ -299,21 +300,11 @@ export default function RankingRede() {
               </SelectContent>
             </Select>
             {period === "custom" && (
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="date"
-                  value={customStart}
-                  onChange={e => setCustomStart(e.target.value)}
-                  className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                />
-                <span className="text-xs text-muted-foreground">até</span>
-                <input
-                  type="date"
-                  value={customEnd}
-                  onChange={e => setCustomEnd(e.target.value)}
-                  className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-                />
-              </div>
+              <DateRangePicker
+                startDate={customStart}
+                endDate={customEnd}
+                onChange={(s, e) => { setCustomStart(s); setCustomEnd(e); }}
+              />
             )}
           </div>
         }

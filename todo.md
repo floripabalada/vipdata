@@ -245,6 +245,15 @@
 - [x] CORRIGIDO: importação histórica agora usa syncVendasChunked (blocos mensais) em vez de uma única chamada com 6 anos de dados
 - [x] Cada bloco mensal é processado individualmente com pausa de 500ms entre blocos
 
+## Date Picker Visual
+- [x] Criado componente DateRangePicker reutilizável com calendário popup (shadcn/ui Calendar + Popover)
+- [x] Substituir selectores de data no Dashboard
+- [x] Substituir selectores de data no Ranking de Rede
+- [x] Substituir selectores de data no Faturamento (+ opção Personalizado adicionada)
+- [x] Substituir selectores de data no Raio X Clientes
+- [x] Substituir selectores de data na Sincronização
+- [x] Dashboard Mensal, Relatórios e Metas: não tinham inputs de data nativos (usam Select de período)
+
 ## Extras — Corrigir Lógica de Classificação
 - [x] Analisados todos os produtos do período: 25 produtos distintos classificados
 - [x] SERVICOS_BASE_PATTERN corrigido: Corte+Barba+Combo+Camuflagem+Lavação (removidos Pezinho, Sobrancelha, Depilação, Acabamento)

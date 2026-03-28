@@ -18,15 +18,17 @@ import { toast } from "sonner";
 import { useForm } from "react-hook-form";
 import { format, subDays, startOfMonth, endOfMonth, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { DateRangePicker } from "@/components/DateRangePicker";
 
 const PERIODS = [
   { label: "Últimos 7 dias", value: "7d" },
   { label: "Últimos 30 dias", value: "30d" },
   { label: "Este mês", value: "month" },
   { label: "Mês passado", value: "last_month" },
+  { label: "Personalizado", value: "custom" },
 ];
 
-function getPeriodDates(period: string) {
+function getPeriodDates(period: string, customStart?: string, customEnd?: string) {
   const today = new Date();
   const fmt = (d: Date) => format(d, "yyyy-MM-dd");
   switch (period) {
@@ -37,6 +39,7 @@ function getPeriodDates(period: string) {
       const lm = subMonths(today, 1);
       return { inicio: fmt(startOfMonth(lm)), fim: fmt(endOfMonth(lm)) };
     }
+    case "custom": return { inicio: customStart ?? fmt(startOfMonth(today)), fim: customEnd ?? fmt(today) };
     default: return { inicio: fmt(subDays(today, 29)), fim: fmt(today) };
   }
 }
@@ -109,9 +112,12 @@ function NovaVendaDialog({ open, onClose, onSuccess, colaboradores, servicos }: 
 }
 
 export default function Faturamento() {
+  const today = new Date();
   const [period, setPeriod] = useState("30d");
+  const [customStart, setCustomStart] = useState(format(startOfMonth(today), "yyyy-MM-dd"));
+  const [customEnd, setCustomEnd] = useState(format(today, "yyyy-MM-dd"));
   const [novaVendaOpen, setNovaVendaOpen] = useState(false);
-  const dates = useMemo(() => getPeriodDates(period), [period]);
+  const dates = useMemo(() => getPeriodDates(period, customStart, customEnd), [period, customStart, customEnd]);
 
   const { activeOrgId } = useUnit();
   const orgFilter = activeOrgId ? { orgId: activeOrgId } : {};
@@ -155,6 +161,13 @@ export default function Faturamento() {
                 {PERIODS.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
               </SelectContent>
             </Select>
+            {period === "custom" && (
+              <DateRangePicker
+                startDate={customStart}
+                endDate={customEnd}
+                onChange={(s, e) => { setCustomStart(s); setCustomEnd(e); }}
+              />
+            )}
             <Button size="sm" onClick={() => setNovaVendaOpen(true)} className="gap-1.5">
               <Plus className="h-4 w-4" />
               Nova Venda
