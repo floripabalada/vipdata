@@ -1081,29 +1081,34 @@ export async function getFaturamentoMensal6Meses(orgId?: number) {
   const db = await getDb();
   if (!db) return [];
 
-  const dateFilter = gte(vendasApiRaw.vendaDataTs, sql`DATE_SUB(DATE_FORMAT(NOW(), '%Y-%m-01'), INTERVAL 5 MONTH)`);
+  // Use raw SQL to avoid Drizzle ORM issues with only_full_group_by mode on TiDB
+  // Column names in TiDB are camelCase as created (vendaDataTs, valorLiquido, clienteId, orgId)
+  const orgFilter = orgId != null ? `AND orgId = ${Number(orgId)}` : '';
+  const rawSql = sql.raw(`
+    SELECT
+      DATE_FORMAT(vendaDataTs, '%Y-%m') AS mes,
+      DATE_FORMAT(vendaDataTs, '%b/%y') AS mesLabel,
+      ROUND(SUM(valorLiquido), 2) AS faturamento,
+      COUNT(DISTINCT id) AS atendimentos,
+      ROUND(
+        CASE WHEN COUNT(DISTINCT id) = 0 THEN 0
+             ELSE SUM(valorLiquido) / COUNT(DISTINCT id)
+        END, 2
+      ) AS ticketMedio,
+      COUNT(DISTINCT clienteId) AS clientes
+    FROM vendas_api_raw
+    WHERE vendaDataTs >= DATE_SUB(DATE_FORMAT(NOW(), '%Y-%m-01'), INTERVAL 5 MONTH)
+    ${orgFilter}
+    GROUP BY mes, mesLabel
+    ORDER BY mes ASC
+  `);
 
-  const baseQuery = db.select({
-    mes: sql<string>`DATE_FORMAT(${vendasApiRaw.vendaDataTs}, '%Y-%m')`,
-    mesLabel: sql<string>`DATE_FORMAT(${vendasApiRaw.vendaDataTs}, '%b/%y')`,
-    faturamento: sql<number>`ROUND(SUM(${vendasApiRaw.valorLiquido}), 2)`,
-    atendimentos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.id})`,
-    ticketMedio: sql<number>`ROUND(CASE WHEN COUNT(DISTINCT ${vendasApiRaw.id}) = 0 THEN 0 ELSE SUM(${vendasApiRaw.valorLiquido}) / COUNT(DISTINCT ${vendasApiRaw.id}) END, 2)`,
-    clientes: sql<number>`COUNT(DISTINCT ${vendasApiRaw.clienteId})`,
-  })
-    .from(vendasApiRaw)
-    .where(orgId != null ? and(dateFilter, eq(vendasApiRaw.orgId, orgId)) : dateFilter)
-    .groupBy(
-      sql`DATE_FORMAT(${vendasApiRaw.vendaDataTs}, '%Y-%m')`,
-      sql`DATE_FORMAT(${vendasApiRaw.vendaDataTs}, '%b/%y')`
-    )
-    .orderBy(sql`DATE_FORMAT(${vendasApiRaw.vendaDataTs}, '%Y-%m') ASC`);
+  const result = await db.execute(rawSql) as any;
+  const rows: any[] = Array.isArray(result) ? (Array.isArray(result[0]) ? result[0] : result) : [];
 
-  const rows = await baseQuery;
-
-  return rows.map(r => ({
-    mes: r.mes,
-    mesLabel: r.mesLabel,
+  return rows.map((r: any) => ({
+    mes: String(r.mes ?? ''),
+    mesLabel: String(r.mesLabel ?? ''),
     faturamento: Number(r.faturamento ?? 0),
     atendimentos: Number(r.atendimentos ?? 0),
     ticketMedio: Number(r.ticketMedio ?? 0),
