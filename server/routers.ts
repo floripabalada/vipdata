@@ -23,6 +23,12 @@ import {
 import { TRPCError } from "@trpc/server";
 import { auditVendas, syncVendas, updateDimensoes, getSyncStats, getSyncHistory } from "./sync";
 import { getAutoSyncState, runAutoSync } from "./autoSync";
+import {
+  criarGestor, listarGestores, actualizarUnidadesGestor,
+  toggleGestorActivo, redefinirSenhaGestor, loginComEmailSenha, getOrgIdsPermitidos,
+} from "./gestores";
+import { sdk } from "./_core/sdk";
+import { ONE_YEAR_MS } from "@shared/const";
 
 export const appRouter = router({
   system: systemRouter,
@@ -285,6 +291,78 @@ export const appRouter = router({
     create: protectedProcedure
       .input(z.object({ acao: z.string(), recurso: z.string(), detalhes: z.string().optional(), orgId: z.number().optional() }))
       .mutation(async ({ ctx, input }) => { await createAuditLog({ ...input, userId: ctx.user.id } as any); return { success: true }; }),
+  }),
+
+  // ─── GESTORES (login email/senha + permissões por unidade) ─────────────
+  gestores: router({
+    // Login com email e senha (público)
+    login: publicProcedure
+      .input(z.object({ email: z.string().email(), password: z.string().min(6) }))
+      .mutation(async ({ ctx, input }) => {
+        let user;
+        try {
+          user = await loginComEmailSenha(input.email, input.password);
+        } catch (e: any) {
+          throw new TRPCError({ code: "UNAUTHORIZED", message: e.message });
+        }
+        // Gerar sessão JWT usando o mesmo mecanismo do OAuth
+        const sessionToken = await sdk.signSession(
+          { openId: user.openId, appId: process.env.VITE_APP_ID ?? "vipdata", name: user.name ?? user.email ?? "Gestor" },
+          { expiresInMs: ONE_YEAR_MS }
+        );
+        const cookieOptions = getSessionCookieOptions(ctx.req);
+        ctx.res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
+        return { success: true, user: { id: user.id, name: user.name, email: user.email, role: user.role } };
+      }),
+    // Criar novo gestor (apenas admin)
+    criar: protectedProcedure
+      .input(z.object({
+        name: z.string().min(1),
+        email: z.string().email(),
+        password: z.string().min(6),
+        orgIds: z.array(z.number()),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        const user = await criarGestor(input);
+        return { success: true, userId: user.id };
+      }),
+    // Listar gestores (apenas admin)
+    listar: protectedProcedure
+      .query(async ({ ctx }) => {
+        if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        return listarGestores();
+      }),
+    // Actualizar unidades de um gestor (apenas admin)
+    actualizarUnidades: protectedProcedure
+      .input(z.object({ userId: z.number(), orgIds: z.array(z.number()) }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        await actualizarUnidadesGestor(input.userId, input.orgIds);
+        return { success: true };
+      }),
+    // Activar/desactivar gestor (apenas admin)
+    toggleActivo: protectedProcedure
+      .input(z.object({ userId: z.number(), isActive: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        await toggleGestorActivo(input.userId, input.isActive);
+        return { success: true };
+      }),
+    // Redefinir senha (apenas admin)
+    redefinirSenha: protectedProcedure
+      .input(z.object({ userId: z.number(), newPassword: z.string().min(6) }))
+      .mutation(async ({ ctx, input }) => {
+        if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
+        await redefinirSenhaGestor(input.userId, input.newPassword);
+        return { success: true };
+      }),
+    // Obter unidades permitidas para o utilizador actual
+    minhasUnidades: protectedProcedure
+      .query(async ({ ctx }) => {
+        const orgIds = await getOrgIdsPermitidos(ctx.user.id);
+        return { orgIds }; // null = vê tudo (admin/master)
+      }),
   }),
 
   // ─── SYNC ───────────────────────────────────────────────────────────────

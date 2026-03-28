@@ -1,6 +1,8 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import { getLoginUrl } from "@/const";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useState } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -75,10 +77,79 @@ const navGroups = [
     label: "Configuração",
     items: [
       { title: "Sincronização", url: "/sincronizacao", icon: RefreshCw },
+      { title: "Gestores", url: "/gestores", icon: Users },
       { title: "Administração", url: "/administracao", icon: Settings },
     ],
   },
 ];
+
+function LoginForm() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showEmailForm, setShowEmailForm] = useState(false);
+  const loginMutation = trpc.gestores.login.useMutation({
+    onSuccess: () => { window.location.reload(); },
+    onError: (e) => alert(e.message),
+  });
+  if (!showEmailForm) {
+    return (
+      <div className="w-full space-y-3">
+        <p className="text-xs text-muted-foreground text-center" style={{ fontFamily: "'Manrope', sans-serif" }}>
+          Acesso restrito. Faça login para continuar.
+        </p>
+        <button
+          onClick={() => { window.location.href = getLoginUrl(); }}
+          className="w-full py-3 px-6 font-bold uppercase tracking-wider transition-all duration-300 hover:shadow-[0_0_28px_rgba(112,220,143,0.35)] hover:-translate-y-px"
+          style={{ background: "linear-gradient(135deg, #70dc8f 0%, #008744 100%)", color: "#00210c", fontFamily: "'Plus Jakarta Sans', sans-serif", letterSpacing: "0.05em", borderRadius: "0.125rem", fontSize: "0.875rem" }}
+        >
+          Entrar com Manus
+        </button>
+        <button
+          onClick={() => setShowEmailForm(true)}
+          className="w-full py-2.5 px-6 text-sm font-medium transition-all duration-200 border border-[#e9c349]/40 text-[#e9c349] hover:border-[#e9c349] hover:bg-[#e9c349]/10"
+          style={{ fontFamily: "'Manrope', sans-serif", borderRadius: "0.125rem" }}
+        >
+          Entrar como Gestor
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="w-full space-y-3">
+      <p className="text-sm font-semibold text-center" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Acesso de Gestor</p>
+      <Input
+        type="email"
+        placeholder="Email"
+        value={email}
+        onChange={e => setEmail(e.target.value)}
+        className="bg-black/30 border-border/50"
+      />
+      <Input
+        type="password"
+        placeholder="Senha"
+        value={password}
+        onChange={e => setPassword(e.target.value)}
+        onKeyDown={e => e.key === "Enter" && loginMutation.mutate({ email, password })}
+        className="bg-black/30 border-border/50"
+      />
+      <button
+        onClick={() => loginMutation.mutate({ email, password })}
+        disabled={loginMutation.isPending || !email || !password}
+        className="w-full py-3 px-6 font-bold uppercase tracking-wider transition-all duration-300 disabled:opacity-50"
+        style={{ background: "linear-gradient(135deg, #70dc8f 0%, #008744 100%)", color: "#00210c", fontFamily: "'Plus Jakarta Sans', sans-serif", borderRadius: "0.125rem", fontSize: "0.875rem" }}
+      >
+        {loginMutation.isPending ? "A entrar..." : "Entrar"}
+      </button>
+      <button
+        onClick={() => setShowEmailForm(false)}
+        className="w-full text-xs text-muted-foreground hover:text-foreground transition-colors"
+        style={{ fontFamily: "'Manrope', sans-serif" }}
+      >
+        ← Voltar
+      </button>
+    </div>
+  );
+}
 
 function VipSidebar() {
   const [location, navigate] = useLocation();
@@ -248,26 +319,8 @@ export default function VipLayout({ children }: { children: React.ReactNode }) {
             </p>
           </div>
 
-          {/* CTA */}
-          <div className="w-full space-y-3">
-            <p className="text-xs text-muted-foreground text-center" style={{ fontFamily: "'Manrope', sans-serif" }}>
-              Acesso restrito. Faça login para continuar.
-            </p>
-            <button
-              onClick={() => { window.location.href = getLoginUrl(); }}
-              className="w-full py-3 px-6 font-bold uppercase tracking-wider transition-all duration-300 hover:shadow-[0_0_28px_rgba(112,220,143,0.35)] hover:-translate-y-px"
-              style={{
-                background: "linear-gradient(135deg, #70dc8f 0%, #008744 100%)",
-                color: "#00210c",
-                fontFamily: "'Plus Jakarta Sans', sans-serif",
-                letterSpacing: "0.05em",
-                borderRadius: "0.125rem",
-                fontSize: "0.875rem",
-              }}
-            >
-              Entrar com Manus
-            </button>
-          </div>
+          {/* Login Form */}
+          <LoginForm />
         </div>
       </div>
     );

@@ -22,6 +22,13 @@
       "when": 1774634762527,
       "tag": "0002_silent_leper_queen",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1774714536257,
+      "tag": "0003_free_firelord",
+      "breakpoints": true
     }
   ]
 }
