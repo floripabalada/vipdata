@@ -146,3 +146,10 @@
 - [x] Corrigir unidadeId de Joinville para 29 no banco (já estava correcto)
 - [x] Inserir as 30 novas unidades da rede Barbearia VIP
 - [x] Verificar que o selector de unidade mostra todas as unidades correctamente
+
+## Sincronização Automática Multi-Unidade
+- [x] Criar job de sincronização automática no servidor (scheduler 30 minutos, todas as unidades em paralelo)
+- [x] Endpoint tRPC para disparar sincronização manual de todas as unidades
+- [x] Endpoint tRPC para consultar estado/progresso de cada unidade
+- [x] Actualizar página de Sincronização com painel de estado em tempo real
+- [x] Persistir último resultado de sync por unidade na tabela sync_log (via sync_log existente)

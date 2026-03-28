@@ -22,6 +22,7 @@ import {
 } from "./db";
 import { TRPCError } from "@trpc/server";
 import { auditVendas, syncVendas, updateDimensoes, getSyncStats, getSyncHistory } from "./sync";
+import { getAutoSyncState, runAutoSync } from "./autoSync";
 
 export const appRouter = router({
   system: systemRouter,
@@ -298,10 +299,17 @@ export const appRouter = router({
       .input(z.object({ inicio: z.string(), fim: z.string(), orgId: z.number().optional(), unitId: z.number().optional() }).optional())
       .mutation(async ({ input }) => updateDimensoes(input?.inicio ?? '2020-01-01', input?.fim ?? new Date().toISOString().slice(0, 10), input?.orgId, input?.unitId)),
     stats: protectedProcedure.query(() => getSyncStats()),
-    history: protectedProcedure
+     history: protectedProcedure
       .input(z.object({ limit: z.number().optional() }).optional())
       .query(({ input }) => getSyncHistory(input?.limit ?? 15)),
+    autoSyncStatus: protectedProcedure
+      .query(() => getAutoSyncState()),
+    triggerAllSync: protectedProcedure
+      .mutation(async () => {
+        // Dispara em background sem bloquear a resposta
+        runAutoSync().catch(console.error);
+        return { ok: true, message: "Sincronização de todas as unidades iniciada em background" };
+      }),
   }),
 });
-
 export type AppRouter = typeof appRouter;
