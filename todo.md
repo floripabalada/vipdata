@@ -234,6 +234,13 @@
 - [x] Linha da unidade própria destacada com borda verde e badge "Sua unidade"
 - [x] Quando "todas as unidades" seleccionado: comportamento actual mantido
 
+## Dashboard — Card de Posição no Ranking
+- [x] Card clicavel que navega para /ranking-rede
+- [x] Quando unidade seleccionada: mostra posição (1º/2º/3º com emoji, restantes com círculo), total de unidades e faturamento do período
+- [x] Quando "Todas as Unidades": mostra total de unidades activas e convite a seleccionar unidade
+- [x] Skeleton de loading durante a query
+- [x] Hover com destaque de borda e fundo
+
 ## Metas — Filtro por Unidade
 - [x] Gestor vê e cria metas apenas para a sua unidade activa
 - [x] Admin vê e gere metas de todas as unidades

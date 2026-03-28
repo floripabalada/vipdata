@@ -12,7 +12,8 @@ import {
 } from "recharts";
 import {
   LayoutDashboard, DollarSign, Users, TrendingUp, Scissors, Calendar,
-  UserPlus, Gift, Briefcase, ArrowUpRight, User, RefreshCw, Download, FileText
+  UserPlus, Gift, Briefcase, ArrowUpRight, User, RefreshCw, Download, FileText,
+  Trophy
 } from "lucide-react";
 import { format, subDays, startOfMonth, endOfMonth } from "date-fns";
 import { exportToExcel, exportToPdf } from "@/lib/exportUtils";
@@ -280,6 +281,32 @@ export default function Dashboard() {
 
   const { data: clienteStats } = trpc.clientes.stats.useQuery(orgFilter);
 
+  // Ranking da rede — para calcular a posição da unidade activa
+  const { data: rankingRedeData, isLoading: loadingRankingRede } = trpc.dashboard.rankingRede.useQuery({
+    dataInicio: dates.inicio,
+    dataFim: dates.fim,
+  });
+
+  const rankingInfo = useMemo(() => {
+    if (!rankingRedeData) return null;
+    const units = rankingRedeData as any[];
+    const sorted = [...units].sort((a, b) => Number(b.faturamento) - Number(a.faturamento));
+    const total = sorted.length;
+    if (!activeOrgId) {
+      // Modo "todas as unidades": mostrar total de unidades activas
+      return { pos: null, total, faturamento: null, orgNome: null };
+    }
+    const idx = sorted.findIndex((u: any) => u.orgId === activeOrgId);
+    if (idx === -1) return { pos: null, total, faturamento: null, orgNome: null };
+    const unit = sorted[idx];
+    return {
+      pos: idx + 1,
+      total,
+      faturamento: Number(unit.faturamento),
+      orgNome: String(unit.orgNome ?? ""),
+    };
+  }, [rankingRedeData, activeOrgId]);
+
   // ─── Faturamento mensal 6 meses ──────────────────────────────────────────
   const { data: mensal6Meses, isLoading: loadingMensal6 } = trpc.dashboard.mensal6Meses.useQuery(
     activeOrgId ? { orgId: activeOrgId } : {}
@@ -530,6 +557,75 @@ export default function Dashboard() {
           loading={loadingKpis}
         />
       </div>
+
+      {/* Card de posição no Ranking de Rede */}
+      {selectedColab === "__all__" && (
+        <button
+          onClick={() => navigate("/ranking-rede")}
+          className="w-full text-left group"
+          title="Ver Ranking de Rede"
+        >
+          <div className="bg-card border border-border rounded-xl p-4 flex items-center gap-4 hover:border-primary/50 hover:bg-primary/5 transition-all">
+            {/* Ícone / posição */}
+            <div className="shrink-0">
+              {loadingRankingRede ? (
+                <div className="w-14 h-14 rounded-full bg-muted/30 animate-pulse" />
+              ) : rankingInfo?.pos === 1 ? (
+                <span className="text-5xl leading-none select-none">🥇</span>
+              ) : rankingInfo?.pos === 2 ? (
+                <span className="text-5xl leading-none select-none">🥈</span>
+              ) : rankingInfo?.pos === 3 ? (
+                <span className="text-5xl leading-none select-none">🥉</span>
+              ) : rankingInfo?.pos ? (
+                <div className="w-14 h-14 rounded-full bg-primary/10 border-2 border-primary/30 flex items-center justify-center">
+                  <span className="text-xl font-black text-primary">{rankingInfo.pos}º</span>
+                </div>
+              ) : (
+                <div className="w-14 h-14 rounded-full bg-muted/20 border border-border flex items-center justify-center">
+                  <Trophy className="h-6 w-6 text-muted-foreground" />
+                </div>
+              )}
+            </div>
+
+            {/* Texto */}
+            <div className="flex-1 min-w-0">
+              {loadingRankingRede ? (
+                <div className="space-y-2">
+                  <div className="h-5 w-40 bg-muted/30 rounded animate-pulse" />
+                  <div className="h-3 w-24 bg-muted/20 rounded animate-pulse" />
+                </div>
+              ) : activeOrgId && rankingInfo?.pos ? (
+                <>
+                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-0.5">Posição no Ranking de Rede</p>
+                  <p className="text-lg font-bold text-foreground leading-tight">
+                    {rankingInfo.pos}º lugar
+                    <span className="text-xs font-normal text-muted-foreground ml-1.5">de {rankingInfo.total} unidades</span>
+                  </p>
+                  {rankingInfo.faturamento !== null && (
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Faturamento: <span className="text-primary font-semibold">{formatCurrency(rankingInfo.faturamento)}</span>
+                      <span className="ml-2 text-[10px]">no período seleccionado</span>
+                    </p>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-0.5">Ranking de Rede</p>
+                  <p className="text-lg font-bold text-foreground leading-tight">
+                    {rankingInfo?.total ?? 0} unidades activas
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Seleccione uma unidade para ver a sua posição</p>
+                </>
+              )}
+            </div>
+
+            {/* Seta de navegação */}
+            <div className="shrink-0 text-muted-foreground group-hover:text-primary transition-colors">
+              <ArrowUpRight className="h-5 w-5" />
+            </div>
+          </div>
+        </button>
+      )}
 
       {/* Linha 2: 5 KPIs operacionais */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
