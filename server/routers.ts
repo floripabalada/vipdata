@@ -11,7 +11,7 @@ import {
   getRankingColaboradores, getDiasTrabalhados, getColaboradorDesempenho,
   getServicos, getServicosComStats, createServico, updateServico, deleteServico,
   getClientes, getClienteStats, getClientesNovosPorMes, getRetencaoMensal, createCliente, updateCliente,
-  getVendas, getDashboardKpis, getDashboardKpisCompleto, getRankingColaboradoresCompleto, getFaturamentoDiario, getFaturamentoPorColaborador,
+  getVendas, getDashboardKpis, getDashboardKpisCompleto, getRankingColaboradoresCompleto, getRankingRede, getFaturamentoDiario, getFaturamentoPorColaborador,
   getFaturamentoMensal, getFaturamentoPorProduto, getFaturamentoPorPagamento, createVenda,
   getRegrasComissao, createRegraComissao, updateRegraComissao,
   getComissoes, upsertComissao, calcularComissoesDoMes,
@@ -22,7 +22,7 @@ import {
 } from "./db";
 import { TRPCError } from "@trpc/server";
 import { auditVendas, syncVendas, updateDimensoes, getSyncStats, getSyncHistory } from "./sync";
-import { getAutoSyncState, runAutoSync } from "./autoSync";
+import { getAutoSyncState, runAutoSync, syncOneUnitById } from "./autoSync";
 import {
   criarGestor, listarGestores, actualizarUnidadesGestor,
   toggleGestorActivo, redefinirSenhaGestor, loginComEmailSenha, getOrgIdsPermitidos,
@@ -198,6 +198,9 @@ export const appRouter = router({
     rankingCompleto: protectedProcedure
       .input(z.object({ dataInicio: z.string(), dataFim: z.string(), orgId: z.number().optional() }))
       .query(({ input }) => getRankingColaboradoresCompleto(input)),
+    rankingRede: protectedProcedure
+      .input(z.object({ dataInicio: z.string(), dataFim: z.string() }))
+      .query(({ input }) => getRankingRede(input)),
     mensal: protectedProcedure
       .input(z.object({ meses: z.number().optional(), orgId: z.number().optional() }).optional())
       .query(({ input }) => getFaturamentoMensal(input?.meses ?? 12, input?.orgId)),
@@ -387,6 +390,13 @@ export const appRouter = router({
         // Dispara em background sem bloquear a resposta
         runAutoSync().catch(console.error);
         return { ok: true, message: "Sincronização de todas as unidades iniciada em background" };
+      }),
+    triggerOrgSync: protectedProcedure
+      .input(z.object({ orgId: z.number() }))
+      .mutation(async ({ input }) => {
+        // Dispara sync de uma unidade específica em background
+        syncOneUnitById(input.orgId).catch(console.error);
+        return { ok: true, message: `Sincronização da unidade ${input.orgId} iniciada em background` };
       }),
   }),
 });

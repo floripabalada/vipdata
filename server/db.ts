@@ -836,3 +836,70 @@ export async function getAuditLog(filters: { orgId?: number; limit?: number }) {
   if (conditions.length > 0) return db.select().from(auditLog).where(and(...conditions)).orderBy(desc(auditLog.createdAt)).limit(filters.limit ?? 100);
   return db.select().from(auditLog).orderBy(desc(auditLog.createdAt)).limit(filters.limit ?? 100);
 }
+
+// ─── RANKING DE REDE ──────────────────────────────────────────────────────
+const _PRODUTOS_FISICOS_REDE = `produto LIKE '%Cera%' OR produto LIKE '%cera%' OR produto LIKE '%Shampoo%' OR produto LIKE '%shampoo%' OR produto LIKE '%Balm%' OR produto LIKE '%balm%' OR produto LIKE '%Óleo%' OR produto LIKE '%oleo%' OR produto LIKE '%OLEO%' OR produto LIKE '%Cerveja%' OR produto LIKE '%POWER FIX%' OR produto LIKE '%VIP Brasil%' OR produto LIKE '%Xtrom%'`;
+const _SERVICOS_BASE_REDE = `produto LIKE '%Corte%' OR produto LIKE '%Barba%' OR produto LIKE '%Pezinho%' OR produto LIKE '%Sobrancelha%' OR produto LIKE '%Depilação%' OR produto LIKE '%Combo%' OR produto LIKE '%Lavação%' OR produto LIKE '%Acabamento%'`;
+
+export async function getRankingRede(filters: { dataInicio: string; dataFim: string }) {
+  const db = await getDb();
+  if (!db) return [];
+
+  const inicio = toDateStart(filters.dataInicio);
+  const fim = toDateEnd(filters.dataFim);
+
+  // KPIs agregados por orgId
+  const rows = await db.select({
+    orgId: vendasApiRaw.orgId,
+    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
+    atendimentos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.vendaId})`,
+    clientesUnicos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.clienteId})`,
+    extrasQtd: sql<number>`SUM(CASE WHEN NOT (${sql.raw(_SERVICOS_BASE_REDE)}) AND NOT (${sql.raw(_PRODUTOS_FISICOS_REDE)}) AND ${vendasApiRaw.produto} != '' THEN 1 ELSE 0 END)`,
+    extrasValor: sql<number>`COALESCE(SUM(CASE WHEN NOT (${sql.raw(_SERVICOS_BASE_REDE)}) AND NOT (${sql.raw(_PRODUTOS_FISICOS_REDE)}) AND ${vendasApiRaw.produto} != '' THEN ${vendasApiRaw.valorBruto} ELSE 0 END), 0)`,
+    servicosTotais: sql<number>`SUM(CASE WHEN NOT (${sql.raw(_PRODUTOS_FISICOS_REDE)}) AND ${vendasApiRaw.produto} != '' THEN 1 ELSE 0 END)`,
+    diasTrabalhados: sql<number>`COUNT(DISTINCT LEFT(${vendasApiRaw.vendaDataText}, 10))`,
+  })
+    .from(vendasApiRaw)
+    .where(and(
+      gte(vendasApiRaw.vendaDataTs, inicio),
+      lte(vendasApiRaw.vendaDataTs, fim),
+    ))
+    .groupBy(vendasApiRaw.orgId);
+
+  // Buscar nomes das orgs
+  const orgRows = await db.select({ id: orgs.id, nome: orgs.nome }).from(orgs);
+  const orgMap = new Map(orgRows.map(o => [o.id, o.nome]));
+
+  // Clientes novos por org
+  const novosRows = await db.select({
+    orgId: dimensaoClientes.orgId,
+    cnt: sql<number>`COUNT(*)`,
+  })
+    .from(dimensaoClientes)
+    .where(and(
+      gte(dimensaoClientes.primeiraVenda, inicio),
+      lte(dimensaoClientes.primeiraVenda, fim),
+    ))
+    .groupBy(dimensaoClientes.orgId);
+  const novosMap = new Map(novosRows.map(r => [r.orgId, Number(r.cnt)]));
+
+  return rows.map(r => {
+    const fat = Number(r.faturamento ?? 0);
+    const atend = Number(r.atendimentos ?? 0);
+    const dias = Number(r.diasTrabalhados ?? 0);
+    return {
+      orgId: r.orgId,
+      orgNome: orgMap.get(r.orgId ?? 0) ?? `Unidade ${r.orgId}`,
+      faturamento: fat,
+      atendimentos: atend,
+      ticketMedio: atend > 0 ? fat / atend : 0,
+      clientesUnicos: Number(r.clientesUnicos ?? 0),
+      clientesNovos: novosMap.get(r.orgId ?? 0) ?? 0,
+      extrasQtd: Number(r.extrasQtd ?? 0),
+      extrasValor: Number(r.extrasValor ?? 0),
+      servicosTotais: Number(r.servicosTotais ?? 0),
+      diasTrabalhados: dias,
+      fatPorDia: dias > 0 ? fat / dias : 0,
+    };
+  });
+}

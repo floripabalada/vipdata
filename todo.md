@@ -153,3 +153,31 @@
 - [x] Endpoint tRPC para consultar estado/progresso de cada unidade
 - [x] Actualizar página de Sincronização com painel de estado em tempo real
 - [x] Persistir último resultado de sync por unidade na tabela sync_log (via sync_log existente)
+
+## Sistema de Permissões de Gestores
+- [x] Tabela user_orgs para associar gestores a unidades
+- [x] Endpoint tRPC para login email/senha de gestores
+- [x] Página Gestores com CRUD de contas e atribuição de unidades
+- [x] Filtro de unidades no UnitContext baseado nas permissões do utilizador
+- [x] Login com dois modos: OAuth (admin) e email/senha (gestores)
+
+## Correcção Bugs Críticos de Isolamento de Dados
+- [x] syncVendas: corrigir DELETE sem WHERE orgId (apagava dados de todas as unidades)
+- [x] getFaturamentoDiario, getFaturamentoPorColaborador, getFaturamentoMensal, etc.: adicionar filtro orgId
+
+## Botão de Sincronização Manual no Dashboard
+- [x] Adicionar botão "Sincronizar" no cabeçalho do Dashboard
+- [x] Sincroniza apenas a unidade seleccionada (triggerOrgSync) ou todas (triggerAllSync)
+- [x] Estado de loading com ícone animado durante sincronização
+- [x] Toast de confirmação após iniciar sincronização
+- [x] Invalidação automática dos KPIs após 5 segundos
+
+## Página de Ranking de Rede
+- [x] Criar endpoint tRPC dashboard.rankingRede com KPIs agregados por unidade
+- [x] Criar página RankingRede.tsx com tabela de ranking de todas as unidades
+- [x] Gráfico de barras comparativo (Top 15 unidades)
+- [x] KPIs totais da rede (Faturamento Total, Atendimentos, Ticket Médio)
+- [x] Ordenação por qualquer KPI (Faturamento, Atendimentos, Ticket Médio, Fat./Dia, Clientes, Serviços)
+- [x] Medalhas 🥇🥈🥉 para top 3
+- [x] Adicionar ao menu lateral (secção Principal)
+- [x] 28 testes passando (3 novos testes adicionados)

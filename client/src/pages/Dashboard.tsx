@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { useUnit } from "@/contexts/UnitContext";
 import { PageHeader } from "@/components/PageHeader";
@@ -11,7 +12,7 @@ import {
 } from "recharts";
 import {
   LayoutDashboard, DollarSign, Users, TrendingUp, Scissors, Calendar,
-  UserPlus, Gift, Briefcase, ArrowUpRight, User
+  UserPlus, Gift, Briefcase, ArrowUpRight, User, RefreshCw
 } from "lucide-react";
 import { format, subDays, startOfMonth, endOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -181,6 +182,48 @@ export default function Dashboard() {
   const { activeOrgId } = useUnit();
   const orgFilter = activeOrgId ? { orgId: activeOrgId } : {};
   const [, navigate] = useLocation();
+  const utils = trpc.useUtils();
+
+  const { data: orgsData } = trpc.orgs.list.useQuery();
+
+  const triggerOrgSync = trpc.sync.triggerOrgSync.useMutation({
+    onSuccess: () => {
+      const orgName = activeOrgId
+        ? (orgsData as any[])?.find((o: any) => o.id === activeOrgId)?.nome ?? `Unidade ${activeOrgId}`
+        : "todas as unidades";
+      toast.success(`Sincronização iniciada para ${orgName}. Os dados serão actualizados em breve.`);
+      setTimeout(() => {
+        utils.dashboard.kpis.invalidate();
+        utils.dashboard.diario.invalidate();
+        utils.dashboard.rankingCompleto.invalidate();
+        utils.clientes.stats.invalidate();
+      }, 5000);
+    },
+    onError: (err: any) => toast.error(`Erro ao sincronizar: ${err.message}`),
+  });
+
+  const triggerAllSync = trpc.sync.triggerAllSync.useMutation({
+    onSuccess: () => {
+      toast.success("Sincronização de todas as unidades iniciada. Os dados serão actualizados em breve.");
+      setTimeout(() => {
+        utils.dashboard.kpis.invalidate();
+        utils.dashboard.diario.invalidate();
+        utils.dashboard.rankingCompleto.invalidate();
+        utils.clientes.stats.invalidate();
+      }, 5000);
+    },
+    onError: (err: any) => toast.error(`Erro ao sincronizar: ${err.message}`),
+  });
+
+  const isSyncing = triggerOrgSync.isPending || triggerAllSync.isPending;
+
+  function handleSync() {
+    if (activeOrgId) {
+      triggerOrgSync.mutate({ orgId: activeOrgId });
+    } else {
+      triggerAllSync.mutate();
+    }
+  }
 
   const { data: colaboradores } = trpc.colaboradores.list.useQuery(orgFilter);
 
@@ -267,6 +310,16 @@ export default function Dashboard() {
         icon={<LayoutDashboard className="h-5 w-5" />}
         actions={
           <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 text-xs gap-1.5 border-primary/40 text-primary hover:bg-primary/10"
+              onClick={handleSync}
+              disabled={isSyncing}
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+              {isSyncing ? "Sincronizando..." : (activeOrgId ? "Sincronizar" : "Sincronizar tudo")}
+            </Button>
             <Select value={selectedColab} onValueChange={setSelectedColab}>
               <SelectTrigger className="w-52 h-8 text-sm">
                 <User className="h-3.5 w-3.5 mr-1.5 text-muted-foreground shrink-0" />

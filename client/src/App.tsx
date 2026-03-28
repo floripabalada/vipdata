@@ -20,6 +20,7 @@ import Administracao from "./pages/Administracao";
 import Calendario from "./pages/Calendario";
 import Sincronizacao from "./pages/Sincronizacao";
 import GestaoUtilizadores from "./pages/GestaoUtilizadores";
+import RankingRede from "./pages/RankingRede";
 
 function Router() {
   return (
@@ -37,6 +38,7 @@ function Router() {
         <Route path="/calendario" component={Calendario} />
         <Route path="/sincronizacao" component={Sincronizacao} />
         <Route path="/gestores" component={GestaoUtilizadores} />
+        <Route path="/ranking-rede" component={RankingRede} />
         <Route path="/404" component={NotFound} />
         <Route component={NotFound} />
       </Switch>

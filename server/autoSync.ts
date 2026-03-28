@@ -1,7 +1,7 @@
 /**
  * server/autoSync.ts
  *
- * Sincronização automática de todas as unidades activas a cada 30 minutos.
+ * Sincronização automática de todas as unidades activas diariamente às 07:00 BRT.
  * Executa em paralelo (Promise.allSettled) para não bloquear o servidor.
  * Regista o estado de cada execução em memória para consulta pelo frontend.
  */
@@ -45,6 +45,27 @@ function getDateRange(): { inicio: string; fim: string } {
 }
 
 // ─── SINCRONIZAÇÃO DE UMA UNIDADE ─────────────────────────────────────────────
+
+// Sincroniza uma unidade pelo seu orgId (para uso externo via router)
+export async function syncOneUnitById(orgId: number): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("Base de dados não disponível");
+  const [org] = await db
+    .select({ id: orgs.id, nome: orgs.nome, apiUnidadeId: orgs.apiUnidadeId, apiHash: orgs.apiHash })
+    .from(orgs)
+    .where(eq(orgs.id, orgId))
+    .limit(1);
+  if (!org) throw new Error(`Unidade ${orgId} não encontrada`);
+  // Garantir que está no mapa de estado
+  if (!syncStatusMap.has(org.id)) {
+    syncStatusMap.set(org.id, {
+      orgId: org.id, orgNome: org.nome, apiUnidadeId: org.apiUnidadeId ?? "",
+      status: "idle", lastRunAt: null, lastError: null,
+      insertedCount: 0, fetchedCount: 0, durationMs: null,
+    });
+  }
+  await syncOneUnit(org);
+}
 
 async function syncOneUnit(org: {
   id: number;
@@ -164,23 +185,39 @@ export async function runAutoSync(): Promise<void> {
 }
 
 // ─── SCHEDULER ────────────────────────────────────────────────────────────────
+// Executa diariamente às 07:00 horário de Brasília (UTC-3 = 10:00 UTC)
 
-const INTERVAL_MS = 30 * 60 * 1000; // 30 minutos
+function getMsUntilNext0700BRT(): number {
+  const now = new Date();
+  // Próximo 07:00 BRT = 10:00 UTC
+  const target = new Date(now);
+  target.setUTCHours(10, 0, 0, 0);
+  if (target.getTime() <= now.getTime()) {
+    // Já passou das 07:00 BRT hoje — agendar para amanhã
+    target.setUTCDate(target.getUTCDate() + 1);
+  }
+  return target.getTime() - now.getTime();
+}
 
 export function startAutoSyncScheduler(): void {
-  console.log("[autoSync] Scheduler iniciado — intervalo: 30 minutos.");
+  const msUntilFirst = getMsUntilNext0700BRT();
+  const hoursUntil = (msUntilFirst / 3600000).toFixed(1);
+  nextJobAt = new Date(Date.now() + msUntilFirst);
+  console.log(`[autoSync] Scheduler iniciado — próxima execução às 07:00 BRT (em ${hoursUntil}h).`);
 
-  // Executar imediatamente ao arrancar
+  // Executar imediatamente ao arrancar para carregar dados actuais
   runAutoSync().catch(console.error);
 
-  // Agendar execuções periódicas
+  // Agendar execuções diárias às 07:00 BRT
   function scheduleNext() {
-    nextJobAt = new Date(Date.now() + INTERVAL_MS);
+    const ms = getMsUntilNext0700BRT();
+    nextJobAt = new Date(Date.now() + ms);
+    console.log(`[autoSync] Próxima sincronização agendada para ${nextJobAt.toISOString()} (07:00 BRT).`);
     jobTimer = setTimeout(() => {
       runAutoSync()
         .catch(console.error)
         .finally(() => scheduleNext());
-    }, INTERVAL_MS);
+    }, ms);
   }
 
   scheduleNext();

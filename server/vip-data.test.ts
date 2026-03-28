@@ -157,4 +157,28 @@ describe("protected routes", () => {
     const caller = appRouter.createCaller(ctx);
     await expect(caller.comissoes.regras({})).rejects.toMatchObject({ code: "UNAUTHORIZED" });
   });
+
+  it("dashboard.rankingRede lança UNAUTHORIZED para utilizador não autenticado", async () => {
+    const { ctx } = createUnauthContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(
+      caller.dashboard.rankingRede({ dataInicio: "2025-01-01", dataFim: "2025-01-31" })
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  });
+
+  it("sync.triggerOrgSync lança UNAUTHORIZED para utilizador não autenticado", async () => {
+    const { ctx } = createUnauthContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(
+      caller.sync.triggerOrgSync({ orgId: 1 })
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  });
+
+  it("sync.triggerAllSync lança UNAUTHORIZED para utilizador não autenticado", async () => {
+    const { ctx } = createUnauthContext();
+    const caller = appRouter.createCaller(ctx);
+    await expect(
+      caller.sync.triggerAllSync()
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+  });
 });
