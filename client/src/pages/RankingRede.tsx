@@ -8,16 +8,19 @@ import {
 } from "recharts";
 import {
   Trophy, DollarSign, Users, TrendingUp, Scissors, Calendar,
-  ArrowUpDown, BarChart3
+  ArrowUpDown, BarChart3, Download, FileText
 } from "lucide-react";
 import { format, subDays, startOfMonth, endOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { Button } from "@/components/ui/button";
+import { exportToExcel, exportToPdf } from "@/lib/exportUtils";
 
 const PERIODS = [
   { label: "Hoje", value: "today" },
   { label: "Últimos 7 dias", value: "7d" },
   { label: "Últimos 30 dias", value: "30d" },
   { label: "Este mês", value: "month" },
+  { label: "Personalizado", value: "custom" },
 ];
 
 const SORT_OPTIONS = [
@@ -29,7 +32,7 @@ const SORT_OPTIONS = [
   { label: "Serviços", value: "servicosTotais" },
 ];
 
-function getPeriodDates(period: string) {
+function getPeriodDates(period: string, customStart?: string, customEnd?: string) {
   const today = new Date();
   const fmt = (d: Date) => format(d, "yyyy-MM-dd");
   switch (period) {
@@ -37,7 +40,8 @@ function getPeriodDates(period: string) {
     case "7d": return { inicio: fmt(subDays(today, 6)), fim: fmt(today) };
     case "30d": return { inicio: fmt(subDays(today, 29)), fim: fmt(today) };
     case "month": return { inicio: fmt(startOfMonth(today)), fim: fmt(endOfMonth(today)) };
-    default: return { inicio: fmt(subDays(today, 29)), fim: fmt(today) };
+    case "custom": return { inicio: customStart ?? fmt(startOfMonth(today)), fim: customEnd ?? fmt(today) };
+    default: return { inicio: fmt(startOfMonth(today)), fim: fmt(endOfMonth(today)) };
   }
 }
 
@@ -82,9 +86,12 @@ const CHART_COLORS = [
 ];
 
 export default function RankingRede() {
-  const [period, setPeriod] = useState("30d");
+  const today = new Date();
+  const [period, setPeriod] = useState("month");
+  const [customStart, setCustomStart] = useState(format(startOfMonth(today), "yyyy-MM-dd"));
+  const [customEnd, setCustomEnd] = useState(format(today, "yyyy-MM-dd"));
   const [sortBy, setSortBy] = useState("faturamento");
-  const dates = useMemo(() => getPeriodDates(period), [period]);
+  const dates = useMemo(() => getPeriodDates(period, customStart, customEnd), [period, customStart, customEnd]);
 
   // Buscar lista de orgs
   const { data: orgsData, isLoading: loadingOrgs } = trpc.orgs.list.useQuery();
@@ -121,6 +128,55 @@ export default function RankingRede() {
   const sortLabel = SORT_OPTIONS.find(s => s.value === sortBy)?.label ?? sortBy;
   const isLoading = loadingOrgs || loadingKpis;
 
+  function handleExportExcel() {
+    if (!rankedUnits.length) return;
+    const rows = rankedUnits.map((u, i) => ({
+      "#": i + 1,
+      "Unidade": u.orgNome,
+      "Faturamento (R$)": u.faturamento.toFixed(2),
+      "Atendimentos": u.atendimentos,
+      "Ticket Médio (R$)": u.ticketMedio.toFixed(2),
+      "Fat./Dia (R$)": u.fatPorDia.toFixed(2),
+      "Clientes Únicos": u.clientesUnicos,
+      "Clientes Novos": u.clientesNovos,
+      "Serviços Totais": u.servicosTotais,
+      "Dias Trabalhados": u.diasTrabalhados,
+    }));
+    const periodo = period === "custom" ? `${customStart}_${customEnd}` : period;
+    exportToExcel(rows, `ranking_rede_${periodo}`, "Ranking de Rede");
+  }
+
+  function handleExportPdf() {
+    if (!rankedUnits.length) return;
+    const rows = rankedUnits.map((u, i) => ({
+      pos: i + 1,
+      nome: u.orgNome.replace(/^Barbearia VIP\s*[-–]\s*/i, ""),
+      fat: formatCurrency(u.faturamento),
+      atend: u.atendimentos,
+      ticket: formatCurrency(u.ticketMedio),
+      fatDia: formatCurrency(u.fatPorDia),
+      clientes: u.clientesUnicos,
+      dias: u.diasTrabalhados,
+    }));
+    const periodo = period === "custom" ? `${customStart} a ${customEnd}` : PERIODS.find(p => p.value === period)?.label ?? period;
+    exportToPdf(
+      "Ranking de Rede — Barbearia VIP",
+      `Período: ${periodo} | Ordenado por: ${sortLabel}`,
+      [
+        { header: "#", dataKey: "pos" },
+        { header: "Unidade", dataKey: "nome" },
+        { header: "Faturamento", dataKey: "fat" },
+        { header: "Atendimentos", dataKey: "atend" },
+        { header: "Ticket Médio", dataKey: "ticket" },
+        { header: "Fat./Dia", dataKey: "fatDia" },
+        { header: "Clientes", dataKey: "clientes" },
+        { header: "Dias Trab.", dataKey: "dias" },
+      ],
+      rows,
+      `ranking_rede_${period === "custom" ? customStart + "_" + customEnd : period}`
+    );
+  }
+
   const totalFaturamento = useMemo(() =>
     rankedUnits.reduce((acc, u) => acc + u.faturamento, 0),
     [rankedUnits]
@@ -141,7 +197,29 @@ export default function RankingRede() {
         subtitle="Comparativo de desempenho entre todas as unidades"
         icon={<Trophy className="h-5 w-5" />}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 text-xs gap-1.5 whitespace-nowrap"
+              onClick={handleExportExcel}
+              disabled={!rankedUnits.length}
+              title="Exportar Excel"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Excel
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 text-xs gap-1.5 whitespace-nowrap"
+              onClick={handleExportPdf}
+              disabled={!rankedUnits.length}
+              title="Exportar PDF"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              PDF
+            </Button>
             <Select value={sortBy} onValueChange={setSortBy}>
               <SelectTrigger className="w-44 h-8 text-sm">
                 <ArrowUpDown className="h-3.5 w-3.5 mr-1.5 text-muted-foreground shrink-0" />
@@ -163,6 +241,23 @@ export default function RankingRede() {
                 ))}
               </SelectContent>
             </Select>
+            {period === "custom" && (
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="date"
+                  value={customStart}
+                  onChange={e => setCustomStart(e.target.value)}
+                  className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+                <span className="text-xs text-muted-foreground">até</span>
+                <input
+                  type="date"
+                  value={customEnd}
+                  onChange={e => setCustomEnd(e.target.value)}
+                  className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+              </div>
+            )}
           </div>
         }
       />

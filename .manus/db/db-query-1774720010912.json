@@ -1,0 +1,9 @@
+{
+  "query": "CREATE TABLE `metas` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`orgId` int NOT NULL,\n\t`periodo` varchar(7) NOT NULL,\n\t`metaFaturamento` decimal(12,2) NOT NULL,\n\t`alertaAbaixoPercent` int DEFAULT 80,\n\t`notificacaoEnviada` boolean NOT NULL DEFAULT false,\n\t`createdAt` timestamp NOT NULL DEFAULT (now()),\n\t`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,\n\tCONSTRAINT `metas_id` PRIMARY KEY(`id`)\n);",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 4T7G3uAA8hnJwsB.9988144ed606 --database hFaf7LL37vSb7CmCUYsUy8 --execute CREATE TABLE `metas` (\n\t`id` int AUTO_INCREMENT NOT NULL,\n\t`orgId` int NOT NULL,\n\t`periodo` varchar(7) NOT NULL,\n\t`metaFaturamento` decimal(12,2) NOT NULL,\n\t`alertaAbaixoPercent` int DEFAULT 80,\n\t`notificacaoEnviada` boolean NOT NULL DEFAULT false,\n\t`createdAt` timestamp NOT NULL DEFAULT (now()),\n\t`updatedAt` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,\n\tCONSTRAINT `metas_id` PRIMARY KEY(`id`)\n);",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 168
+}

@@ -12,9 +12,10 @@ import {
 } from "recharts";
 import {
   LayoutDashboard, DollarSign, Users, TrendingUp, Scissors, Calendar,
-  UserPlus, Gift, Briefcase, ArrowUpRight, User, RefreshCw
+  UserPlus, Gift, Briefcase, ArrowUpRight, User, RefreshCw, Download, FileText
 } from "lucide-react";
 import { format, subDays, startOfMonth, endOfMonth } from "date-fns";
+import { exportToExcel, exportToPdf } from "@/lib/exportUtils";
 import { ptBR } from "date-fns/locale";
 import { useLocation } from "wouter";
 
@@ -23,9 +24,10 @@ const PERIODS = [
   { label: "Últimos 7 dias", value: "7d" },
   { label: "Últimos 30 dias", value: "30d" },
   { label: "Este mês", value: "month" },
+  { label: "Personalizado", value: "custom" },
 ];
 
-function getPeriodDates(period: string) {
+function getPeriodDates(period: string, customStart?: string, customEnd?: string) {
   const today = new Date();
   const fmt = (d: Date) => format(d, "yyyy-MM-dd");
   switch (period) {
@@ -33,7 +35,8 @@ function getPeriodDates(period: string) {
     case "7d": return { inicio: fmt(subDays(today, 6)), fim: fmt(today) };
     case "30d": return { inicio: fmt(subDays(today, 29)), fim: fmt(today) };
     case "month": return { inicio: fmt(startOfMonth(today)), fim: fmt(endOfMonth(today)) };
-    default: return { inicio: fmt(subDays(today, 29)), fim: fmt(today) };
+    case "custom": return { inicio: customStart ?? fmt(startOfMonth(today)), fim: customEnd ?? fmt(today) };
+    default: return { inicio: fmt(startOfMonth(today)), fim: fmt(endOfMonth(today)) };
   }
 }
 
@@ -176,9 +179,12 @@ function BarberCard({ barber, rank }: { barber: BarberData; rank: number }) {
 
 // ─── Dashboard Principal ───────────────────────────────────────────────────
 export default function Dashboard() {
-  const [period, setPeriod] = useState("30d");
+  const today = new Date();
+  const [period, setPeriod] = useState("month");
+  const [customStart, setCustomStart] = useState(format(startOfMonth(today), "yyyy-MM-dd"));
+  const [customEnd, setCustomEnd] = useState(format(today, "yyyy-MM-dd"));
   const [selectedColab, setSelectedColab] = useState<string>("__all__");
-  const dates = useMemo(() => getPeriodDates(period), [period]);
+  const dates = useMemo(() => getPeriodDates(period, customStart, customEnd), [period, customStart, customEnd]);
   const { activeOrgId } = useUnit();
   const orgFilter = activeOrgId ? { orgId: activeOrgId } : {};
   const [, navigate] = useLocation();
@@ -298,6 +304,53 @@ export default function Dashboard() {
     ? "Todos os colaboradores"
     : colabOptions.find((c: any) => c.value === selectedColab)?.label ?? selectedColab;
 
+  function handleExportExcel() {
+    if (!rankingCompleto) return;
+    const rows = (rankingCompleto as any[]).map((r: any, i: number) => ({
+      "#": i + 1,
+      "Colaborador": formatColabName(String(r.colaboradorNome ?? "")),
+      "Faturamento (R$)": Number(r.faturamento).toFixed(2),
+      "Atendimentos": Number(r.atendimentos),
+      "Ticket Médio (R$)": Number(r.ticketMedio).toFixed(2),
+      "Fat./Dia (R$)": Number(r.faturamentoPorDia).toFixed(2),
+      "Dias Trabalhados": Number(r.diasTrabalhados),
+      "Clientes Novos": Number(r.clientesNovos),
+      "Extras (Qtd)": Number(r.extrasQtd),
+      "Extras (R$)": Number(r.extrasValor).toFixed(2),
+    }));
+    const periodo = period === "custom" ? `${customStart}_${customEnd}` : period;
+    exportToExcel(rows, `dashboard_${periodo}`, "Desempenho por Colaborador");
+  }
+
+  function handleExportPdf() {
+    if (!rankingCompleto) return;
+    const rows = (rankingCompleto as any[]).map((r: any, i: number) => ({
+      pos: i + 1,
+      nome: formatColabName(String(r.colaboradorNome ?? "")),
+      fat: formatCurrency(Number(r.faturamento)),
+      atend: Number(r.atendimentos),
+      ticket: formatCurrency(Number(r.ticketMedio)),
+      fatDia: formatCurrency(Number(r.faturamentoPorDia)),
+      dias: Number(r.diasTrabalhados),
+    }));
+    const periodo = period === "custom" ? `${customStart} a ${customEnd}` : PERIODS.find(p => p.value === period)?.label ?? period;
+    exportToPdf(
+      "Dashboard — Desempenho por Colaborador",
+      `Período: ${periodo} | Unidade: ${activeOrgId ? "Seleccionada" : "Todas"}`,
+      [
+        { header: "#", dataKey: "pos" },
+        { header: "Colaborador", dataKey: "nome" },
+        { header: "Faturamento", dataKey: "fat" },
+        { header: "Atendimentos", dataKey: "atend" },
+        { header: "Ticket Médio", dataKey: "ticket" },
+        { header: "Fat./Dia", dataKey: "fatDia" },
+        { header: "Dias Trab.", dataKey: "dias" },
+      ],
+      rows,
+      `dashboard_${period === "custom" ? customStart + "_" + customEnd : period}`
+    );
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -320,6 +373,28 @@ export default function Dashboard() {
               <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
               {isSyncing ? "Sincronizando..." : (activeOrgId ? "Sincronizar" : "Sincronizar tudo")}
             </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 text-xs gap-1.5 whitespace-nowrap"
+              onClick={handleExportExcel}
+              disabled={!rankingCompleto}
+              title="Exportar Excel"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Excel
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 text-xs gap-1.5 whitespace-nowrap"
+              onClick={handleExportPdf}
+              disabled={!rankingCompleto}
+              title="Exportar PDF"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              PDF
+            </Button>
             <Select value={selectedColab} onValueChange={setSelectedColab}>
               <SelectTrigger className="w-40 sm:w-52 h-8 text-sm">
                 <User className="h-3.5 w-3.5 mr-1.5 text-muted-foreground shrink-0" />
@@ -333,7 +408,7 @@ export default function Dashboard() {
               </SelectContent>
             </Select>
             <Select value={period} onValueChange={setPeriod}>
-              <SelectTrigger className="w-32 sm:w-40 h-8 text-sm">
+              <SelectTrigger className="w-36 sm:w-44 h-8 text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -342,6 +417,23 @@ export default function Dashboard() {
                 ))}
               </SelectContent>
             </Select>
+            {period === "custom" && (
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="date"
+                  value={customStart}
+                  onChange={e => setCustomStart(e.target.value)}
+                  className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+                <span className="text-xs text-muted-foreground">até</span>
+                <input
+                  type="date"
+                  value={customEnd}
+                  onChange={e => setCustomEnd(e.target.value)}
+                  className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+              </div>
+            )}
           </div>
         }
       />

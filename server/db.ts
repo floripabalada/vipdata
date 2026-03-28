@@ -5,8 +5,10 @@ import {
   colaboradores, servicos, clientes, vendas, regrasComissao, comissoes,
   folgas, feriados, relatoriosSemanais, auditLog,
   vendasApiRaw, dimensaoClientes, dimensaoColaboradores, dimensaoProdutos,
+  metas, InsertMeta,
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
+import { notifyOwner } from "./_core/notification";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -913,4 +915,123 @@ export async function getRankingRede(filters: { dataInicio: string; dataFim: str
       fatPorDia: dias > 0 ? fat / dias : 0,
     };
   });
+}
+
+// ─── METAS DE FATURAMENTO ─────────────────────────────────────────────────
+
+export async function getMetas(orgId?: number, periodo?: string) {
+  const db = await getDb();
+  if (!db) return [];
+  const conditions = [];
+  if (orgId) conditions.push(eq(metas.orgId, orgId));
+  if (periodo) conditions.push(eq(metas.periodo, periodo));
+  const rows = conditions.length > 0
+    ? await db.select().from(metas).where(and(...conditions)).orderBy(desc(metas.periodo))
+    : await db.select().from(metas).orderBy(desc(metas.periodo));
+  return rows;
+}
+
+export async function upsertMeta(data: { orgId: number; periodo: string; metaFaturamento: number; alertaAbaixoPercent?: number }) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  // Verificar se já existe meta para este orgId e período
+  const existing = await db.select().from(metas)
+    .where(and(eq(metas.orgId, data.orgId), eq(metas.periodo, data.periodo)))
+    .limit(1);
+  if (existing.length > 0) {
+    await db.update(metas).set({
+      metaFaturamento: String(data.metaFaturamento),
+      alertaAbaixoPercent: data.alertaAbaixoPercent ?? 80,
+      notificacaoEnviada: false,
+      updatedAt: new Date(),
+    }).where(eq(metas.id, existing[0].id));
+    return { id: existing[0].id };
+  } else {
+    const result = await db.insert(metas).values({
+      orgId: data.orgId,
+      periodo: data.periodo,
+      metaFaturamento: String(data.metaFaturamento),
+      alertaAbaixoPercent: data.alertaAbaixoPercent ?? 80,
+      notificacaoEnviada: false,
+    });
+    return { id: (result as any).insertId };
+  }
+}
+
+export async function deleteMeta(id: number) {
+  const db = await getDb();
+  if (!db) throw new Error("DB not available");
+  await db.delete(metas).where(eq(metas.id, id));
+  return { success: true };
+}
+
+export async function verificarMetasENotificar() {
+  const db = await getDb();
+  if (!db) return { notificacoes: 0 };
+
+  // Pegar o período actual (mês actual)
+  const hoje = new Date();
+  const periodoAtual = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
+
+  // Buscar todas as metas do mês actual que ainda não foram notificadas
+  const metasAtivas = await db.select().from(metas)
+    .where(and(eq(metas.periodo, periodoAtual), eq(metas.notificacaoEnviada, false)));
+
+  if (metasAtivas.length === 0) return { notificacoes: 0 };
+
+  // Buscar orgs para os nomes
+  const orgsRows = await db.select().from(orgs);
+  const orgMap = new Map(orgsRows.map(o => [o.id, o.nome]));
+
+  // Para cada meta, calcular o faturamento actual do mês
+  const inicioMes = `${periodoAtual}-01`;
+  const ultimoDia = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).getDate();
+  const fimMes = `${periodoAtual}-${String(ultimoDia).padStart(2, "0")}`;
+
+  let notificacoes = 0;
+
+  for (const meta of metasAtivas) {
+    const rows = await db.select({
+      faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
+    })
+      .from(vendasApiRaw)
+      .where(and(
+        eq(vendasApiRaw.orgId, meta.orgId),
+        gte(vendasApiRaw.vendaDataTs, toDateStart(inicioMes)),
+        lte(vendasApiRaw.vendaDataTs, toDateEnd(fimMes)),
+      ));
+
+    const fatAtual = Number(rows[0]?.faturamento ?? 0);
+    const metaVal = Number(meta.metaFaturamento);
+    const percentAtingido = metaVal > 0 ? (fatAtual / metaVal) * 100 : 0;
+    const limiteAlerta = meta.alertaAbaixoPercent ?? 80;
+    const orgNome = orgMap.get(meta.orgId) ?? `Unidade ${meta.orgId}`;
+
+    // Notificar se atingiu a meta (>= 100%) ou se está abaixo do limite de alerta
+    const diasNoMes = ultimoDia;
+    const diasPassados = hoje.getDate();
+    const progressoEsperado = (diasPassados / diasNoMes) * 100;
+
+    let deveNotificar = false;
+    let titulo = "";
+    let conteudo = "";
+
+    if (percentAtingido >= 100) {
+      deveNotificar = true;
+      titulo = `🎯 Meta atingida: ${orgNome}`;
+      conteudo = `A unidade **${orgNome}** atingiu a meta de faturamento de ${periodoAtual}!\n\nMeta: R$ ${metaVal.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}\nFaturamento actual: R$ ${fatAtual.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}\nPercentual: ${percentAtingido.toFixed(1)}%`;
+    } else if (percentAtingido < limiteAlerta && progressoEsperado > limiteAlerta) {
+      deveNotificar = true;
+      titulo = `⚠️ Alerta de meta: ${orgNome}`;
+      conteudo = `A unidade **${orgNome}** está abaixo da meta em ${periodoAtual}.\n\nMeta: R$ ${metaVal.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}\nFaturamento actual: R$ ${fatAtual.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}\nPercentual atingido: ${percentAtingido.toFixed(1)}%\nLimite de alerta: ${limiteAlerta}%`;
+    }
+
+    if (deveNotificar) {
+      await notifyOwner({ title: titulo, content: conteudo });
+      await db.update(metas).set({ notificacaoEnviada: true, updatedAt: new Date() }).where(eq(metas.id, meta.id));
+      notificacoes++;
+    }
+  }
+
+  return { notificacoes };
 }

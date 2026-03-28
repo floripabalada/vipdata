@@ -19,6 +19,7 @@ import {
   getFeriados, createFeriado, deleteFeriado,
   getRelatoriosSemanais, getRelatorioSemanalDados, createRelatorioSemanal, updateRelatorioSemanal,
   createAuditLog, getAuditLog,
+  getMetas, upsertMeta, deleteMeta, verificarMetasENotificar,
 } from "./db";
 import { TRPCError } from "@trpc/server";
 import { auditVendas, syncVendas, updateDimensoes, getSyncStats, getSyncHistory } from "./sync";
@@ -400,6 +401,26 @@ export const appRouter = router({
         syncOneUnitById(input.orgId).catch(console.error);
         return { ok: true, message: `Sincronização da unidade ${input.orgId} iniciada em background` };
       }),
+  }),
+
+  // ─── METAS ────────────────────────────────────────────────────────────────────────────────────────
+  metas: router({
+    list: protectedProcedure
+      .input(z.object({ orgId: z.number().optional(), periodo: z.string().optional() }).optional())
+      .query(({ input }) => getMetas(input?.orgId, input?.periodo)),
+    upsert: protectedProcedure
+      .input(z.object({
+        orgId: z.number(),
+        periodo: z.string(),
+        metaFaturamento: z.number(),
+        alertaAbaixoPercent: z.number().optional(),
+      }))
+      .mutation(({ input }) => upsertMeta(input)),
+    delete: protectedProcedure
+      .input(z.object({ id: z.number() }))
+      .mutation(({ input }) => deleteMeta(input.id)),
+    verificarENotificar: protectedProcedure
+      .mutation(() => verificarMetasENotificar()),
   }),
 });
 export type AppRouter = typeof appRouter;

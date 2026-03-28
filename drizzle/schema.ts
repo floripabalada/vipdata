@@ -386,3 +386,17 @@ export const syncLog = mysqlTable("sync_log", {
 
 export type SyncLog = typeof syncLog.$inferSelect;
 export type InsertSyncLog = typeof syncLog.$inferInsert;
+
+// ─── METAS DE FATURAMENTO ─────────────────────────────────────────────────
+export const metas = mysqlTable("metas", {
+  id: int("id").autoincrement().primaryKey(),
+  orgId: int("orgId").notNull(),
+  periodo: varchar("periodo", { length: 7 }).notNull(), // formato "yyyy-MM"
+  metaFaturamento: decimal("metaFaturamento", { precision: 12, scale: 2 }).notNull(),
+  alertaAbaixoPercent: int("alertaAbaixoPercent").default(80),
+  notificacaoEnviada: boolean("notificacaoEnviada").default(false).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+export type Meta = typeof metas.$inferSelect;
+export type InsertMeta = typeof metas.$inferInsert;

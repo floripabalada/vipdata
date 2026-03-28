@@ -41,6 +41,7 @@ import {
   RefreshCw,
   Settings,
   Trophy,
+  Target,
   UserCheck,
   Users,
 } from "lucide-react";
@@ -56,6 +57,7 @@ const navGroups = [
       { title: "Dashboard", url: "/", icon: LayoutDashboard },
       { title: "Dashboard Mensal", url: "/dashboard-mensal", icon: BarChart3 },
       { title: "Ranking de Rede", url: "/ranking-rede", icon: Trophy },
+      { title: "Metas", url: "/metas", icon: Target },
     ],
   },
   {

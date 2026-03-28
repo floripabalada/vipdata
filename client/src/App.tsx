@@ -21,6 +21,7 @@ import Calendario from "./pages/Calendario";
 import Sincronizacao from "./pages/Sincronizacao";
 import GestaoUtilizadores from "./pages/GestaoUtilizadores";
 import RankingRede from "./pages/RankingRede";
+import Metas from "./pages/Metas";
 
 function Router() {
   return (
@@ -39,6 +40,7 @@ function Router() {
         <Route path="/sincronizacao" component={Sincronizacao} />
         <Route path="/gestores" component={GestaoUtilizadores} />
         <Route path="/ranking-rede" component={RankingRede} />
+        <Route path="/metas" component={Metas} />
         <Route path="/404" component={NotFound} />
         <Route component={NotFound} />
       </Switch>

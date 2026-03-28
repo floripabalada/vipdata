@@ -199,3 +199,16 @@
 - [ ] Auditar todas as funções db.ts para verificar filtro de orgId
 - [ ] Auditar todas as páginas frontend para verificar que passam orgId
 - [ ] Corrigir endpoints/funções que não filtram por orgId correctamente
+
+## Novas Funcionalidades (Mar 2026)
+- [ ] Filtro de período personalizado no Dashboard (padrão = mês actual)
+- [ ] Filtro de período personalizado no Ranking de Rede
+- [ ] Exportação Excel no Dashboard
+- [ ] Exportação Excel no Ranking de Rede
+- [ ] Exportação PDF no Dashboard
+- [ ] Exportação PDF no Ranking de Rede
+- [ ] Schema da tabela metas no drizzle/schema.ts
+- [ ] Endpoints tRPC para CRUD de metas
+- [ ] Página de Metas no frontend com criação/edição por unidade
+- [ ] Notificações automáticas quando meta é atingida ou ficou abaixo
+- [ ] Indicador de meta no Ranking de Rede (barra de progresso)
