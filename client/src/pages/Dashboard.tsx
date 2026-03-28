@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from "recharts";
 import {
   LayoutDashboard, DollarSign, Users, TrendingUp, Scissors, Calendar,
@@ -44,12 +44,10 @@ function formatCurrencyShort(v: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(v);
 }
 
-/** Formata nome do colaborador: substitui _ por espaço e capitaliza */
 function formatColabName(name: string) {
   return name.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
 }
 
-/** Abreviação para o selector: primeiro nome */
 function shortColabName(name: string) {
   const parts = name.replace(/_/g, " ").trim().split(" ");
   if (parts.length === 1) return parts[0];
@@ -70,7 +68,7 @@ const CustomTooltip = ({ active, payload, label }: any) => {
   );
 };
 
-// ─── KPI Card Component ────────────────────────────────────────────────────
+// ─── KPI Card ──────────────────────────────────────────────────────────────
 interface KpiCardProps {
   title: string;
   value: string;
@@ -78,15 +76,11 @@ interface KpiCardProps {
   iconColor: string;
   subtitle?: string;
   loading?: boolean;
-  onClick?: () => void;
 }
 
-function KpiCard({ title, value, icon, iconColor, subtitle, loading, onClick }: KpiCardProps) {
+function KpiCard({ title, value, icon, iconColor, subtitle, loading }: KpiCardProps) {
   return (
-    <div
-      className={`bg-card border border-border rounded-xl p-4 flex flex-col gap-2 ${onClick ? "cursor-pointer hover:border-primary/50 transition-colors" : ""}`}
-      onClick={onClick}
-    >
+    <div className="bg-card border border-border rounded-xl p-4 flex flex-col gap-2">
       <div className="flex items-center justify-between">
         <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">{title}</span>
         <span className={iconColor}>{icon}</span>
@@ -101,6 +95,85 @@ function KpiCard({ title, value, icon, iconColor, subtitle, loading, onClick }: 
   );
 }
 
+// ─── Indicator Row (dentro do card de barbeiro) ────────────────────────────
+function IndicatorRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between py-[3px]">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-xs font-semibold text-foreground">{value}</span>
+    </div>
+  );
+}
+
+// ─── Rank Badge ────────────────────────────────────────────────────────────
+function RankBadge({ rank }: { rank: number }) {
+  const colors = [
+    "bg-[oklch(0.72_0.13_78)] text-black",       // 1º - dourado
+    "bg-[oklch(0.75_0_0)] text-black",            // 2º - prata
+    "bg-[oklch(0.55_0.1_50)] text-white",         // 3º - bronze
+  ];
+  const cls = colors[rank - 1] ?? "bg-muted text-muted-foreground";
+  return (
+    <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${cls}`}>
+      {rank}º
+    </div>
+  );
+}
+
+// ─── Barber Card ───────────────────────────────────────────────────────────
+interface BarberData {
+  colaboradorNome: string;
+  colaboradorId: string;
+  faturamento: number;
+  atendimentos: number;
+  ticketMedio: number;
+  clientesUnicos: number;
+  clientesNovos: number;
+  diasTrabalhados: number;
+  extrasQtd: number;
+  extrasValor: number;
+  servicosTotais: number;
+  fatPorDia: number;
+}
+
+function BarberCard({ barber, rank }: { barber: BarberData; rank: number }) {
+  const nome = formatColabName(barber.colaboradorNome);
+  return (
+    <div className="bg-card border border-border rounded-xl overflow-hidden">
+      {/* Cabeçalho do card */}
+      <div className="flex items-center gap-3 px-4 pt-4 pb-3 border-b border-border/50">
+        <RankBadge rank={rank} />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-sm font-semibold text-foreground truncate">{nome}</span>
+            <span className="text-[11px] font-medium text-primary bg-primary/10 rounded px-1.5 py-0.5 shrink-0">
+              {formatCurrency(barber.fatPorDia)}/dia
+            </span>
+          </div>
+          <div className="flex items-center gap-1 text-[11px] text-muted-foreground mt-0.5">
+            <Calendar className="h-3 w-3 shrink-0" />
+            <span>{barber.diasTrabalhados} dias trabalhados</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Indicadores */}
+      <div className="px-4 py-3 bg-muted/5 divide-y divide-border/30">
+        <IndicatorRow label="Faturamento" value={formatCurrency(barber.faturamento)} />
+        <IndicatorRow label="Atendimentos" value={barber.atendimentos.toLocaleString("pt-BR")} />
+        <IndicatorRow label="Ticket Médio" value={formatCurrency(barber.ticketMedio)} />
+        <IndicatorRow label="Faturamento / dia" value={formatCurrency(barber.fatPorDia)} />
+        <IndicatorRow label="Serviços" value={barber.servicosTotais.toLocaleString("pt-BR")} />
+        <IndicatorRow label="Extras (qtd)" value={barber.extrasQtd.toLocaleString("pt-BR")} />
+        <IndicatorRow label="Extras (R$)" value={formatCurrency(barber.extrasValor)} />
+        <IndicatorRow label="Clientes" value={barber.clientesUnicos.toLocaleString("pt-BR")} />
+        <IndicatorRow label="Novos Clientes" value={barber.clientesNovos.toLocaleString("pt-BR")} />
+      </div>
+    </div>
+  );
+}
+
+// ─── Dashboard Principal ───────────────────────────────────────────────────
 export default function Dashboard() {
   const [period, setPeriod] = useState("30d");
   const [selectedColab, setSelectedColab] = useState<string>("__all__");
@@ -109,10 +182,8 @@ export default function Dashboard() {
   const orgFilter = activeOrgId ? { orgId: activeOrgId } : {};
   const [, navigate] = useLocation();
 
-  // Lista de colaboradores para o selector
   const { data: colaboradores } = trpc.colaboradores.list.useQuery(orgFilter);
 
-  // Colaboradores com vendas reais (filtra "Colaborador Caixa" e similares)
   const colabOptions = useMemo(() => {
     if (!colaboradores) return [];
     return colaboradores
@@ -123,7 +194,6 @@ export default function Dashboard() {
       .map((c: any) => ({
         value: c.colaboradorNome as string,
         label: formatColabName(c.colaboradorNome ?? ""),
-        short: shortColabName(c.colaboradorNome ?? ""),
       }))
       .sort((a: any, b: any) => a.label.localeCompare(b.label));
   }, [colaboradores]);
@@ -144,7 +214,8 @@ export default function Dashboard() {
     ...colaboradorFilter,
   });
 
-  const { data: porColaborador, isLoading: loadingColab } = trpc.dashboard.porColaborador.useQuery({
+  // Ranking completo com todos os KPIs por colaborador
+  const { data: rankingCompleto, isLoading: loadingRanking } = trpc.dashboard.rankingCompleto.useQuery({
     dataInicio: dates.inicio,
     dataFim: dates.fim,
     ...orgFilter,
@@ -167,22 +238,18 @@ export default function Dashboard() {
     });
   }, [diario]);
 
-  const colaboradorData = useMemo(() => {
-    if (!porColaborador) return [];
-    return porColaborador.slice(0, 8).map((c: any) => ({
-      nome: shortColabName(String(c.colaboradorNome ?? `Colab ${c.colaboradorId}`)),
-      Faturamento: Number(c.faturamento),
-      Atendimentos: Number(c.atendimentos),
-    }));
-  }, [porColaborador]);
+  // Filtra o ranking se um colaborador estiver seleccionado
+  const rankingFiltrado = useMemo(() => {
+    if (!rankingCompleto) return [];
+    if (selectedColab !== "__all__") {
+      return rankingCompleto.filter((r: any) => r.colaboradorNome === selectedColab);
+    }
+    return rankingCompleto;
+  }, [rankingCompleto, selectedColab]);
 
   const selectedColabLabel = selectedColab === "__all__"
     ? "Todos os colaboradores"
     : colabOptions.find((c: any) => c.value === selectedColab)?.label ?? selectedColab;
-
-  const handleDrillFaturamento = () => {
-    navigate(`/faturamento?inicio=${dates.inicio}&fim=${dates.fim}`);
-  };
 
   return (
     <div className="space-y-6">
@@ -196,7 +263,6 @@ export default function Dashboard() {
         icon={<LayoutDashboard className="h-5 w-5" />}
         actions={
           <div className="flex items-center gap-2">
-            {/* Selector de Colaborador */}
             <Select value={selectedColab} onValueChange={setSelectedColab}>
               <SelectTrigger className="w-52 h-8 text-sm">
                 <User className="h-3.5 w-3.5 mr-1.5 text-muted-foreground shrink-0" />
@@ -210,7 +276,6 @@ export default function Dashboard() {
               </SelectContent>
             </Select>
 
-            {/* Selector de Período */}
             <Select value={period} onValueChange={setPeriod}>
               <SelectTrigger className="w-40 h-8 text-sm">
                 <SelectValue />
@@ -256,7 +321,7 @@ export default function Dashboard() {
             variant="outline"
             size="sm"
             className="w-full text-xs h-7 bg-transparent"
-            onClick={handleDrillFaturamento}
+            onClick={() => navigate(`/faturamento?inicio=${dates.inicio}&fim=${dates.fim}`)}
           >
             Detalhar <ArrowUpRight className="h-3 w-3 ml-1" />
           </Button>
@@ -411,58 +476,64 @@ export default function Dashboard() {
         </CardContent>
       </Card>
 
-      {/* Ranking Colaboradores (sempre visível, sem filtro de colaborador) */}
-      <Card className="border-border shadow-vip">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-            Desempenho por Colaborador
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loadingColab ? (
-            <div className="h-48 flex items-center justify-center">
-              <div className="relative h-6 w-6">
-                <div className="absolute inset-0 rounded-full border-2 border-primary/20" />
-                <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-primary animate-spin" />
-              </div>
-            </div>
-          ) : colaboradorData.length === 0 ? (
-            <div className="h-48 flex items-center justify-center text-muted-foreground text-sm">
-              Nenhum dado para o período selecionado
-            </div>
-          ) : (
-            <ResponsiveContainer width="100%" height={Math.max(180, colaboradorData.length * 32)}>
-              <BarChart data={colaboradorData} layout="vertical" margin={{ top: 0, right: 10, bottom: 0, left: 70 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.22 0.01 250)" horizontal={false} />
-                <XAxis type="number" tick={{ fontSize: 11, fill: "oklch(0.62 0 0)" }} tickLine={false} axisLine={false} tickFormatter={(v) => `R$${(v/1000).toFixed(0)}k`} />
-                <YAxis
-                  type="category"
-                  dataKey="nome"
-                  tick={(props) => {
-                    const { x, y, payload } = props;
-                    const isSelected = selectedColab !== "__all__" &&
-                      payload.value.toLowerCase().includes(selectedColab.replace(/_/g, " ").split(" ")[0].toLowerCase());
-                    return (
-                      <text x={x} y={y} dy={4} textAnchor="end" fontSize={11}
-                        fill={isSelected ? "oklch(0.72 0.13 78)" : "oklch(0.62 0 0)"}
-                        fontWeight={isSelected ? "600" : "400"}>
-                        {payload.value}
-                      </text>
-                    );
-                  }}
-                  tickLine={false} axisLine={false} width={70}
-                />
-                <Tooltip content={<CustomTooltip />} />
-                <Bar
-                  dataKey="Faturamento"
-                  radius={[0, 4, 4, 0]}
-                  fill="oklch(0.72 0.13 78)"
-                />
-              </BarChart>
-            </ResponsiveContainer>
+      {/* ─── Desempenho por Barbeiro ──────────────────────────────────────── */}
+      <div>
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-primary" />
+            <h2 className="text-sm font-semibold text-foreground">Desempenho por Barbeiro</h2>
+          </div>
+          {!loadingRanking && rankingFiltrado.length > 0 && (
+            <span className="text-[11px] text-muted-foreground">
+              {rankingFiltrado.length} colaborador{rankingFiltrado.length !== 1 ? "es" : ""}
+            </span>
           )}
-        </CardContent>
-      </Card>
+        </div>
+
+        {loadingRanking ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[1, 2, 3].map(i => (
+              <div key={i} className="bg-card border border-border rounded-xl p-4 space-y-3 animate-pulse">
+                <div className="flex items-center gap-3">
+                  <div className="w-7 h-7 rounded-full bg-muted/40" />
+                  <div className="flex-1 space-y-1.5">
+                    <div className="h-3.5 bg-muted/40 rounded w-2/3" />
+                    <div className="h-3 bg-muted/30 rounded w-1/2" />
+                  </div>
+                </div>
+                <div className="space-y-2 pt-2 border-t border-border/50">
+                  {[1,2,3,4,5,6,7,8,9].map(j => (
+                    <div key={j} className="flex justify-between">
+                      <div className="h-3 bg-muted/30 rounded w-1/3" />
+                      <div className="h-3 bg-muted/30 rounded w-1/4" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : rankingFiltrado.length === 0 ? (
+          <div className="bg-card border border-border rounded-xl p-8 text-center text-muted-foreground text-sm">
+            Nenhum dado para o período selecionado
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {rankingFiltrado.map((barber: BarberData, index: number) => {
+              // Rank real baseado no índice no array completo (ordenado por faturamento)
+              const realRank = selectedColab !== "__all__"
+                ? (rankingCompleto?.findIndex((r: any) => r.colaboradorNome === barber.colaboradorNome) ?? 0) + 1
+                : index + 1;
+              return (
+                <BarberCard
+                  key={barber.colaboradorId}
+                  barber={barber}
+                  rank={realRank}
+                />
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

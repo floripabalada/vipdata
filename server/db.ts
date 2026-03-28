@@ -209,6 +209,76 @@ export async function getRankingColaboradores(dataInicio: string, dataFim: strin
     .orderBy(sql`SUM(${vendasApiRaw.valorBruto}) DESC`);
 }
 
+/** Ranking completo de colaboradores com todos os KPIs (para o card de desempenho por barbeiro) */
+export async function getRankingColaboradoresCompleto(filters: { dataInicio: string; dataFim: string; orgId?: number }) {
+  const db = await getDb();
+  if (!db) return [];
+
+  const conditions = [
+    gte(vendasApiRaw.vendaDataTs, toDateStart(filters.dataInicio)),
+    lte(vendasApiRaw.vendaDataTs, toDateEnd(filters.dataFim)),
+    ne(vendasApiRaw.colaboradorNome, ""),
+  ];
+  if (filters.orgId) conditions.push(eq(vendasApiRaw.orgId, filters.orgId));
+
+  // Query principal: todos os KPIs por colaborador
+  const rows = await db.select({
+    colaboradorNome: vendasApiRaw.colaboradorNome,
+    colaboradorId: vendasApiRaw.colaboradorId,
+    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
+    atendimentos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.vendaId})`,
+    ticketMedio: sql<number>`CASE WHEN COUNT(DISTINCT ${vendasApiRaw.vendaId}) > 0 THEN SUM(${vendasApiRaw.valorBruto}) / COUNT(DISTINCT ${vendasApiRaw.vendaId}) ELSE 0 END`,
+    clientesUnicos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.clienteId})`,
+    diasTrabalhados: sql<number>`COUNT(DISTINCT LEFT(${vendasApiRaw.vendaDataText}, 10))`,
+    extrasQtd: sql<number>`SUM(CASE WHEN NOT (${sql.raw(SERVICOS_BASE_PATTERN)}) AND NOT (${sql.raw(PRODUTOS_FISICOS_PATTERN)}) AND ${vendasApiRaw.produto} != '' THEN 1 ELSE 0 END)`,
+    extrasValor: sql<number>`COALESCE(SUM(CASE WHEN NOT (${sql.raw(SERVICOS_BASE_PATTERN)}) AND NOT (${sql.raw(PRODUTOS_FISICOS_PATTERN)}) AND ${vendasApiRaw.produto} != '' THEN ${vendasApiRaw.valorBruto} ELSE 0 END), 0)`,
+    servicosTotais: sql<number>`SUM(CASE WHEN NOT (${sql.raw(PRODUTOS_FISICOS_PATTERN)}) AND ${vendasApiRaw.produto} != '' THEN 1 ELSE 0 END)`,
+  })
+    .from(vendasApiRaw)
+    .where(and(...conditions))
+    .groupBy(vendasApiRaw.colaboradorNome, vendasApiRaw.colaboradorId)
+    .orderBy(sql`SUM(${vendasApiRaw.valorBruto}) DESC`);
+
+  // Clientes novos por colaborador: clientes cuja primeira venda (em qualquer período) foi feita por este colaborador
+  // Simplificação: clientes que aparecem pela primeira vez no período com este colaborador
+  const novosRows = await db.select({
+    colaboradorNome: vendasApiRaw.colaboradorNome,
+    clientesNovos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.clienteId})`,
+  })
+    .from(vendasApiRaw)
+    .where(and(
+      gte(vendasApiRaw.vendaDataTs, toDateStart(filters.dataInicio)),
+      lte(vendasApiRaw.vendaDataTs, toDateEnd(filters.dataFim)),
+      ne(vendasApiRaw.colaboradorNome, ""),
+      // Clientes cuja primeira venda global está no período
+      sql`${vendasApiRaw.clienteId} IN (
+        SELECT clienteId FROM dimensao_clientes
+        WHERE primeiraVenda >= ${toDateStart(filters.dataInicio)}
+        AND primeiraVenda <= ${toDateEnd(filters.dataFim)}
+      )`,
+    ))
+    .groupBy(vendasApiRaw.colaboradorNome);
+
+  const novosMap = new Map(novosRows.map(r => [r.colaboradorNome, Number(r.clientesNovos ?? 0)]));
+
+  return rows
+    .filter(r => String(r.colaboradorNome ?? "") !== "Colaborador Caixa")
+    .map(r => ({
+      colaboradorNome: String(r.colaboradorNome ?? ""),
+      colaboradorId: String(r.colaboradorId ?? ""),
+      faturamento: Number(r.faturamento ?? 0),
+      atendimentos: Number(r.atendimentos ?? 0),
+      ticketMedio: Number(r.ticketMedio ?? 0),
+      clientesUnicos: Number(r.clientesUnicos ?? 0),
+      clientesNovos: novosMap.get(r.colaboradorNome ?? "") ?? 0,
+      diasTrabalhados: Number(r.diasTrabalhados ?? 0),
+      extrasQtd: Number(r.extrasQtd ?? 0),
+      extrasValor: Number(r.extrasValor ?? 0),
+      servicosTotais: Number(r.servicosTotais ?? 0),
+      fatPorDia: Number(r.diasTrabalhados ?? 0) > 0 ? Number(r.faturamento ?? 0) / Number(r.diasTrabalhados) : 0,
+    }));
+}
+
 /** Dias trabalhados por colaborador em um mês */
 export async function getDiasTrabalhados(dataInicio: string, dataFim: string) {
   const db = await getDb();

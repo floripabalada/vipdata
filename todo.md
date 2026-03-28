@@ -122,3 +122,8 @@
 - [x] Adicionar selector "Todos os colaboradores" no Dashboard ao lado do filtro de período
 - [x] Passar colaboradorNome para o endpoint dashboard.kpis
 - [x] Garantir que todos os 10 KPIs reflectem o colaborador seleccionado
+
+## Secção "Desempenho por Barbeiro" no Dashboard
+- [x] Criar endpoint tRPC dashboard.rankingCompleto com todos os KPIs por colaborador
+- [x] Implementar cards individuais com posição, nome, Fat./Dia, dias trabalhados e 9 métricas
+- [x] Ordenar por faturamento decrescente, filtrado pelo período e unidade seleccionados
