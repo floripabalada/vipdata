@@ -326,6 +326,7 @@ export const dimensaoClientes = mysqlTable("dimensao_clientes", {
   unitId: int("unitId"),
   primeiraVenda: timestamp("primeiraVenda"),
   ultimaVenda: timestamp("ultimaVenda"),
+  dataCadastro: date("dataCadastro"),
   totalVisitas: int("totalVisitas").default(0),
   totalGasto: decimal("totalGasto", { precision: 12, scale: 2 }).default("0"),
   ativo: boolean("ativo").default(true).notNull(),

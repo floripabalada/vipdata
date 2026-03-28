@@ -513,6 +513,8 @@ export async function updateDimensoes(
           ultimaVenda: sql`GREATEST(COALESCE(ultimaVenda, VALUES(ultimaVenda)), COALESCE(VALUES(ultimaVenda), ultimaVenda))`,
           totalVisitas: clienteVendas.length,
           totalGasto: totalGasto.toFixed(2),
+          // IMPORTANTE: Não sobrescrever dataCadastro — preservar o valor importado do Excel
+          // dataCadastro não é actualizado aqui para não perder os dados importados
         },
       });
   }

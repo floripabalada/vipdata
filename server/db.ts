@@ -265,11 +265,16 @@ export async function getRankingColaboradoresCompleto(filters: { dataInicio: str
       gte(vendasApiRaw.vendaDataTs, toDateStart(filters.dataInicio)),
       lte(vendasApiRaw.vendaDataTs, toDateEnd(filters.dataFim)),
       ne(vendasApiRaw.colaboradorNome, ""),
-      // Clientes cuja primeira venda global está no período
+      // Clientes novos no período: usa dataCadastro se disponível, senão primeiraVenda como fallback
       sql`${vendasApiRaw.clienteId} IN (
         SELECT clienteId FROM dimensao_clientes
-        WHERE primeiraVenda >= ${toDateStart(filters.dataInicio)}
-        AND primeiraVenda <= ${toDateEnd(filters.dataFim)}
+        WHERE (
+          CASE
+            WHEN dataCadastro IS NOT NULL
+              THEN dataCadastro >= ${filters.dataInicio} AND dataCadastro <= ${filters.dataFim}
+            ELSE primeiraVenda >= ${toDateStart(filters.dataInicio)} AND primeiraVenda <= ${toDateEnd(filters.dataFim)}
+          END
+        )
       )`,
     ))
     .groupBy(vendasApiRaw.colaboradorNome);
@@ -583,13 +588,19 @@ export async function getDashboardKpisCompleto(filters: { dataInicio: string; da
   const atend = Number(r.atendimentos ?? 0);
   const dias = Number(r.diasTrabalhados ?? 0);
 
-  // Clientes novos no período = clientes cuja primeira venda está no período
+  // Clientes novos no período = clientes cuja dataCadastro (data de registo real) está no período.
+  // Se dataCadastro não estiver disponível (unidade sem Excel importado), usa primeiraVenda como fallback.
   const novosConditions: any[] = [
-    gte(dimensaoClientes.primeiraVenda, toDateStart(filters.dataInicio)),
-    lte(dimensaoClientes.primeiraVenda, toDateEnd(filters.dataFim)),
+    sql`(
+      CASE
+        WHEN ${dimensaoClientes.dataCadastro} IS NOT NULL
+          THEN ${dimensaoClientes.dataCadastro} >= ${filters.dataInicio} AND ${dimensaoClientes.dataCadastro} <= ${filters.dataFim}
+        ELSE ${dimensaoClientes.primeiraVenda} >= ${toDateStart(filters.dataInicio)} AND ${dimensaoClientes.primeiraVenda} <= ${toDateEnd(filters.dataFim)}
+      END
+    )`,
   ];
   if (filters.orgId) novosConditions.push(eq(dimensaoClientes.orgId, filters.orgId));
-  const novosRows = await db.select({ cnt: sql<number>`COUNT(*)` })
+  const novosRows = await db.select({ cnt: sql<number>`COUNT(DISTINCT ${dimensaoClientes.clienteId})` })
     .from(dimensaoClientes)
     .where(and(...novosConditions));
   const clientesNovos = Number(novosRows[0]?.cnt ?? 0);
@@ -947,15 +958,20 @@ export async function getRankingRede(filters: { dataInicio: string; dataFim: str
   const orgRows = await db.select({ id: orgs.id, nome: orgs.nome }).from(orgs);
   const orgMap = new Map(orgRows.map(o => [o.id, o.nome]));
 
-  // Clientes novos por org
+  // Clientes novos por org: usa dataCadastro se disponível, senão primeiraVenda como fallback
   const novosRows = await db.select({
     orgId: dimensaoClientes.orgId,
-    cnt: sql<number>`COUNT(*)`,
+    cnt: sql<number>`COUNT(DISTINCT ${dimensaoClientes.clienteId})`,
   })
     .from(dimensaoClientes)
     .where(and(
-      gte(dimensaoClientes.primeiraVenda, inicio),
-      lte(dimensaoClientes.primeiraVenda, fim),
+      sql`(
+        CASE
+          WHEN ${dimensaoClientes.dataCadastro} IS NOT NULL
+            THEN ${dimensaoClientes.dataCadastro} >= ${filters.dataInicio} AND ${dimensaoClientes.dataCadastro} <= ${filters.dataFim}
+          ELSE ${dimensaoClientes.primeiraVenda} >= ${inicio} AND ${dimensaoClientes.primeiraVenda} <= ${fim}
+        END
+      )`,
     ))
     .groupBy(dimensaoClientes.orgId);
   const novosMap = new Map(novosRows.map(r => [r.orgId, Number(r.cnt)]));
@@ -1182,9 +1198,10 @@ export async function getRaioXClientes(opts: {
       COUNT(DISTINCT CASE WHEN DATEDIFF('${fim}', ultimaVisita) <= 60 THEN clienteId END) AS ativos60d,
       COUNT(DISTINCT CASE WHEN DATEDIFF('${fim}', ultimaVisita) > 90 AND totalVisitas12m >= 2 THEN clienteId END) AS perdidos,
       COUNT(DISTINCT CASE WHEN DATEDIFF('${fim}', ultimaVisita) BETWEEN 46 AND 90 THEN clienteId END) AS emRisco,
-      COUNT(DISTINCT CASE WHEN primeiraVisita BETWEEN '${inicio}' AND '${fim}' THEN clienteId END) AS novos,
       COUNT(DISTINCT CASE WHEN totalVisitas12m = 1 AND DATEDIFF('${fim}', ultimaVisita) <= 60 THEN clienteId END) AS oneShotUrgente,
-      COUNT(DISTINCT clienteId) AS totalBase
+      COUNT(DISTINCT clienteId) AS totalBase,
+      -- novos calculados separadamente via dataCadastro
+      0 AS novos
     FROM (
       SELECT
         clienteId,
@@ -1197,6 +1214,20 @@ export async function getRaioXClientes(opts: {
         ${orgFilter}
       GROUP BY clienteId
     ) base
+  `)) as any;
+
+  // ── 1b. Novos clientes no período via dataCadastro (ou primeiraVenda como fallback) ───────────────
+  const novosResult = await db.execute(sql.raw(`
+    SELECT COUNT(DISTINCT clienteId) AS novos
+    FROM dimensao_clientes
+    WHERE (
+      CASE
+        WHEN dataCadastro IS NOT NULL
+          THEN dataCadastro >= '${inicio}' AND dataCadastro <= '${fim}'
+        ELSE primeiraVenda >= '${inicio}' AND primeiraVenda <= '${fim} 23:59:59'
+      END
+    )
+    ${orgId != null ? `AND orgId = ${Number(orgId)}` : ''}
   `)) as any;
 
   // ── 2. Resgatados no período (estavam perdidos, voltaram) ──────────────────
@@ -1219,17 +1250,15 @@ export async function getRaioXClientes(opts: {
       )
   `)) as any;
 
-  // ── 3. Actividade do período ───────────────────────────────────────────────
+  // ── 3. Actividade do período ───────────────────────────────────────
   const atividadeResult = await db.execute(sql.raw(`
     SELECT
       COUNT(DISTINCT clienteId) AS clientesUnicos,
-      COUNT(DISTINCT CASE WHEN primeiraVisita BETWEEN '${inicio}' AND '${fim}' THEN clienteId END) AS novosNoPeriodo,
       COUNT(DISTINCT CASE WHEN DATEDIFF('${fim}', ultimaVisita) <= 60 THEN clienteId END) AS ativosNaJanela
     FROM (
       SELECT
         clienteId,
-        MAX(DATE(vendaDataTs)) AS ultimaVisita,
-        MIN(DATE(vendaDataTs)) AS primeiraVisita
+        MAX(DATE(vendaDataTs)) AS ultimaVisita
       FROM vendas_api_raw
       WHERE clienteId IS NOT NULL
         AND DATE(vendaDataTs) BETWEEN '${inicio}' AND '${fim}'
@@ -1349,23 +1378,40 @@ export async function getRaioXClientes(opts: {
     ) oneshots
   `)) as any;
 
-  // ── 9. Novos clientes por mês (últimos 6 meses) ───────────────────────────
+  // ── 9. Novos clientes por mês (últimos 6 meses) via dataCadastro (ou primeiraVenda como fallback) ─────
   const novosMensalResult = await db.execute(sql.raw(`
-    SELECT mes, COUNT(*) AS novos
+    SELECT mes, COUNT(DISTINCT clienteId) AS novos
     FROM (
-      SELECT clienteId, DATE_FORMAT(MIN(vendaDataTs), '%Y-%m') AS mes
-      FROM vendas_api_raw
-      WHERE clienteId IS NOT NULL
-        ${orgFilter}
-      GROUP BY clienteId
-      HAVING mes >= DATE_FORMAT(DATE_SUB('${fim}', INTERVAL 5 MONTH), '%Y-%m')
-        AND mes <= DATE_FORMAT('${fim}', '%Y-%m')
+      SELECT
+        clienteId,
+        DATE_FORMAT(
+          CASE
+            WHEN dataCadastro IS NOT NULL THEN dataCadastro
+            ELSE primeiraVenda
+          END,
+          '%Y-%m'
+        ) AS mes
+      FROM dimensao_clientes
+      WHERE (
+        CASE
+          WHEN dataCadastro IS NOT NULL THEN dataCadastro
+          ELSE primeiraVenda
+        END
+      ) >= DATE_SUB('${fim}', INTERVAL 5 MONTH)
+      AND (
+        CASE
+          WHEN dataCadastro IS NOT NULL THEN dataCadastro
+          ELSE primeiraVenda
+        END
+      ) <= '${fim}'
+      ${orgId != null ? `AND orgId = ${Number(orgId)}` : ''}
     ) primeiras
+    WHERE mes IS NOT NULL
     GROUP BY mes
     ORDER BY mes ASC
   `)) as any;
 
-  // ── 10. Clientes novos no período — recorrentes e one-shot ────────────────
+  // ── 10. Clientes novos no período — recorrentes e one-shot (via dataCadastro ou primeiraVenda) ──────
   const novosDetalheResult = await db.execute(sql.raw(`
     SELECT
       COUNT(DISTINCT n.clienteId) AS totalNovos,
@@ -1373,10 +1419,15 @@ export async function getRaioXClientes(opts: {
       COUNT(DISTINCT CASE WHEN v2.clienteId IS NULL THEN n.clienteId END) AS oneShotNovos
     FROM (
       SELECT clienteId
-      FROM vendas_api_raw
-      WHERE clienteId IS NOT NULL ${orgFilter}
-      GROUP BY clienteId
-      HAVING MIN(DATE(vendaDataTs)) BETWEEN '${inicio}' AND '${fim}'
+      FROM dimensao_clientes
+      WHERE (
+        CASE
+          WHEN dataCadastro IS NOT NULL
+            THEN dataCadastro >= '${inicio}' AND dataCadastro <= '${fim}'
+          ELSE primeiraVenda >= '${inicio}' AND primeiraVenda <= '${fim} 23:59:59'
+        END
+      )
+      ${orgId != null ? `AND orgId = ${Number(orgId)}` : ''}
     ) n
     LEFT JOIN (
       SELECT DISTINCT clienteId
@@ -1386,12 +1437,12 @@ export async function getRaioXClientes(opts: {
         ${orgFilter}
     ) v2 ON n.clienteId = v2.clienteId
   `)) as any;
-
   // ── Normalizar resultados ──────────────────────────────────────────────────
   const toRows = (r: any) => Array.isArray(r) ? (Array.isArray(r[0]) ? r[0] : r) : [];
   const toRow = (r: any) => { const rows = toRows(r); return rows[0] ?? {}; };
 
   const sinais = toRow(sinaisResult);
+  const novosData = toRow(novosResult);
   const resgatados = toRow(resgatadosResult);
   const atividade = toRow(atividadeResult);
   const saude = toRow(saudeResult);
@@ -1410,14 +1461,14 @@ export async function getRaioXClientes(opts: {
       ativos60d: Number(sinais.ativos60d ?? 0),
       perdidos: Number(sinais.perdidos ?? 0),
       emRisco: Number(sinais.emRisco ?? 0),
-      novos: Number(sinais.novos ?? 0),
+      novos: Number(novosData.novos ?? 0),
       oneShotUrgente: Number(sinais.oneShotUrgente ?? 0),
       resgatados: Number(resgatados.resgatados ?? 0),
       totalBase,
     },
     atividade: {
       clientesUnicos: Number(atividade.clientesUnicos ?? 0),
-      novosNoPeriodo: Number(atividade.novosNoPeriodo ?? 0),
+      novosNoPeriodo: Number(novosData.novos ?? 0),
       ativosNaJanela: Number(atividade.ativosNaJanela ?? 0),
       resgatados: Number(resgatados.resgatados ?? 0),
     },

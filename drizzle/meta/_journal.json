@@ -43,6 +43,13 @@
       "when": 1774720951298,
       "tag": "0005_illegal_scarlet_witch",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1774736418041,
+      "tag": "0006_gigantic_otto_octavius",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,1 @@
+ALTER TABLE `dimensao_clientes` ADD `dataCadastro` date;
