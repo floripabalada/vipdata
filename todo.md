@@ -181,3 +181,6 @@
 - [x] Medalhas 🥇🥈🥉 para top 3
 - [x] Adicionar ao menu lateral (secção Principal)
 - [x] 28 testes passando (3 novos testes adicionados)
+
+## Bug: Botão Ranking de Rede no menu lateral não navega
+- [x] Corrigir clique no botão "Ranking de Rede" do menu lateral que não abre a página

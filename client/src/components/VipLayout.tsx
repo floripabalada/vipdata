@@ -45,7 +45,7 @@ import {
   Users,
 } from "lucide-react";
 
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 
 const LOGO_URL = "https://d2xsxph8kpxj0f.cloudfront.net/310419663029099127/hFaf7LL37vSb7CmCUYsUy8/logo-barbearia-vip_1542e453.png";
 
@@ -217,8 +217,8 @@ function VipSidebar() {
                         isActive={active}
                         tooltip={collapsed ? item.title : undefined}
                       >
-                        <button
-                          onClick={() => navigate(item.url)}
+                        <Link
+                          href={item.url}
                           className={`flex items-center gap-3 px-3 py-2 transition-all duration-200 w-full text-left text-sm
                             ${active
                               ? "text-[#70dc8f] border-l-2 border-[#70dc8f]"
@@ -229,11 +229,12 @@ function VipSidebar() {
                             background: active ? "rgba(112, 220, 143, 0.08)" : "transparent",
                             fontFamily: "'Manrope', sans-serif",
                             fontWeight: active ? 600 : 400,
+                            textDecoration: "none",
                           }}
                         >
                           <item.icon className={`h-4 w-4 shrink-0 ${active ? "text-[#70dc8f]" : ""}`} />
                           {!collapsed && <span>{item.title}</span>}
-                        </button>
+                        </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   );
