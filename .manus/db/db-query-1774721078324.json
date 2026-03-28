@@ -1,0 +1,9 @@
+{
+  "query": "DELETE dc FROM dimensao_clientes dc\nINNER JOIN (\n  SELECT clienteId, orgId, MAX(id) as max_id\n  FROM dimensao_clientes\n  GROUP BY clienteId, orgId\n  HAVING COUNT(*) > 1\n) keep_ids ON dc.clienteId = keep_ids.clienteId AND dc.orgId = keep_ids.orgId\nWHERE dc.id < keep_ids.max_id;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 4T7G3uAA8hnJwsB.9988144ed606 --database hFaf7LL37vSb7CmCUYsUy8 --execute DELETE dc FROM dimensao_clientes dc\nINNER JOIN (\n  SELECT clienteId, orgId, MAX(id) as max_id\n  FROM dimensao_clientes\n  GROUP BY clienteId, orgId\n  HAVING COUNT(*) > 1\n) keep_ids ON dc.clienteId = keep_ids.clienteId AND dc.orgId = keep_ids.orgId\nWHERE dc.id < keep_ids.max_id;",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 127
+}

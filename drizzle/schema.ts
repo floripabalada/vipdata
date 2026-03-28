@@ -10,6 +10,7 @@ import {
   date,
   json,
   float,
+  uniqueIndex,
 } from "drizzle-orm/mysql-core";
 
 // ─── USERS (Manus OAuth) ───────────────────────────────────────────────────
@@ -318,7 +319,7 @@ export type VendaApiRawTmp = typeof vendasApiRawTmp.$inferSelect;
 // Dimensão de clientes (extraída das vendas raw)
 export const dimensaoClientes = mysqlTable("dimensao_clientes", {
   id: int("id").autoincrement().primaryKey(),
-  clienteId: varchar("clienteId", { length: 100 }).notNull().unique(),
+  clienteId: varchar("clienteId", { length: 100 }).notNull(),
   clienteNome: varchar("clienteNome", { length: 255 }),
   telefone: varchar("telefone", { length: 30 }),
   orgId: int("orgId"),
@@ -330,7 +331,9 @@ export const dimensaoClientes = mysqlTable("dimensao_clientes", {
   ativo: boolean("ativo").default(true).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-});
+}, (t) => ({
+  clienteOrgUnique: uniqueIndex("uq_cliente_org").on(t.clienteId, t.orgId),
+}));
 
 export type DimensaoCliente = typeof dimensaoClientes.$inferSelect;
 

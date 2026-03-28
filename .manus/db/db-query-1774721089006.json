@@ -1,0 +1,29 @@
+{
+  "query": "SHOW INDEX FROM dimensao_clientes;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 4T7G3uAA8hnJwsB.9988144ed606 --database hFaf7LL37vSb7CmCUYsUy8 --execute SHOW INDEX FROM dimensao_clientes;",
+  "rows": [
+    {
+      "Table": "dimensao_clientes",
+      "Non_unique": "0",
+      "Key_name": "PRIMARY",
+      "Seq_in_index": "1",
+      "Column_name": "id",
+      "Collation": "A",
+      "Cardinality": "24528",
+      "Sub_part": "NULL",
+      "Packed": "NULL",
+      "Null": "",
+      "Index_type": "BTREE",
+      "Comment": "",
+      "Index_comment": "",
+      "Visible": "YES",
+      "Expression": "NULL",
+      "Clustered": "YES",
+      "Global": "NO"
+    }
+  ],
+  "messages": [],
+  "stdout": "Table\tNon_unique\tKey_name\tSeq_in_index\tColumn_name\tCollation\tCardinality\tSub_part\tPacked\tNull\tIndex_type\tComment\tIndex_comment\tVisible\tExpression\tClustered\tGlobal\ndimensao_clientes\t0\tPRIMARY\t1\tid\tA\t24528\tNULL\tNULL\t\tBTREE\t\t\tYES\tNULL\tYES\tNO\n",
+  "stderr": "",
+  "execution_time_ms": 55
+}

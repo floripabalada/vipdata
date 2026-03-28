@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, lt, lte, sql, count, like, or, isNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, lt, lte, sql, count, like, or, isNull, isNotNull, ne } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import {
   InsertUser, users, userProfiles, orgs, units,
@@ -357,81 +357,98 @@ export async function deleteServico(id: number) {
 
 // ─── CLIENTES (dimensão raw) ───────────────────────────────────────────────
 
+/**
+ * Lista de clientes únicos calculada a partir de vendas_api_raw.
+ * Quando orgId é fornecido, retorna apenas clientes que compraram naquela unidade.
+ * Isso permite que o mesmo cliente apareça em múltiplas unidades com dados correctos de cada uma.
+ */
 export async function getClientes(filters?: { orgId?: number; unitId?: number; status?: string; search?: string }) {
   const db = await getDb();
   if (!db) return [];
-  const conditions: any[] = [];
-  if (filters?.orgId) conditions.push(eq(dimensaoClientes.orgId, filters.orgId));
+
+  const baseConditions: any[] = [];
+  if (filters?.orgId) baseConditions.push(eq(vendasApiRaw.orgId, filters.orgId));
   if (filters?.search) {
-    conditions.push(or(
-      like(dimensaoClientes.clienteNome, `%${filters.search}%`),
-      like(dimensaoClientes.telefone, `%${filters.search}%`),
+    baseConditions.push(or(
+      like(vendasApiRaw.clienteNome, `%${filters.search}%`),
+      like(vendasApiRaw.telefone, `%${filters.search}%`),
     ) as any);
   }
-  // Filtro de status calculado dinamicamente
-  if (filters?.status && filters.status !== 'all') {
-    if (filters.status === 'novo') {
-      conditions.push(eq(dimensaoClientes.totalVisitas, 1));
-    } else if (filters.status === 'ativo') {
-      conditions.push(and(
-        gte(dimensaoClientes.ultimaVenda, sql`DATE_SUB(NOW(), INTERVAL 45 DAY)`),
-        gt(dimensaoClientes.totalVisitas, 1),
-      ) as any);
-    } else if (filters.status === 'em_risco') {
-      conditions.push(and(
-        lt(dimensaoClientes.ultimaVenda, sql`DATE_SUB(NOW(), INTERVAL 45 DAY)`),
-        gte(dimensaoClientes.ultimaVenda, sql`DATE_SUB(NOW(), INTERVAL 90 DAY)`),
-      ) as any);
-    } else if (filters.status === 'perdido') {
-      conditions.push(lt(dimensaoClientes.ultimaVenda, sql`DATE_SUB(NOW(), INTERVAL 90 DAY)`) as any);
-    }
-  }
+
+  // Agregar dados por cliente a partir das vendas
   const rows = await db.select({
-    id: dimensaoClientes.id,
-    clienteId: dimensaoClientes.clienteId,
-    nome: dimensaoClientes.clienteNome,
-    telefone: dimensaoClientes.telefone,
-    totalVisitas: dimensaoClientes.totalVisitas,
-    totalGasto: dimensaoClientes.totalGasto,
-    ultimaVisita: dimensaoClientes.ultimaVenda,
-    primeiraVenda: dimensaoClientes.primeiraVenda,
+    clienteId: vendasApiRaw.clienteId,
+    nome: sql<string>`MAX(${vendasApiRaw.clienteNome})`,
+    telefone: sql<string>`MAX(${vendasApiRaw.telefone})`,
+    totalVisitas: sql<number>`COUNT(DISTINCT DATE(${vendasApiRaw.vendaDataTs}))`,
+    totalGasto: sql<string>`CAST(SUM(${vendasApiRaw.valorLiquido}) AS CHAR)`,
+    ultimaVisita: sql<Date>`MAX(${vendasApiRaw.vendaDataTs})`,
+    primeiraVenda: sql<Date>`MIN(${vendasApiRaw.vendaDataTs})`,
     status: sql<string>`CASE
-      WHEN ${dimensaoClientes.totalVisitas} = 1 THEN 'novo'
-      WHEN ${dimensaoClientes.ultimaVenda} < DATE_SUB(NOW(), INTERVAL 90 DAY) THEN 'perdido'
-      WHEN ${dimensaoClientes.ultimaVenda} < DATE_SUB(NOW(), INTERVAL 45 DAY) THEN 'em_risco'
+      WHEN COUNT(DISTINCT DATE(${vendasApiRaw.vendaDataTs})) = 1 THEN 'novo'
+      WHEN MAX(${vendasApiRaw.vendaDataTs}) < DATE_SUB(NOW(), INTERVAL 90 DAY) THEN 'perdido'
+      WHEN MAX(${vendasApiRaw.vendaDataTs}) < DATE_SUB(NOW(), INTERVAL 45 DAY) THEN 'em_risco'
       ELSE 'ativo'
     END`,
-  }).from(dimensaoClientes)
-    .where(conditions.length > 0 ? and(...conditions) : undefined)
-    .orderBy(desc(dimensaoClientes.ultimaVenda))
+  }).from(vendasApiRaw)
+    .where(and(isNotNull(vendasApiRaw.clienteId), ...(baseConditions.length > 0 ? baseConditions : [sql`1=1`])))
+    .groupBy(vendasApiRaw.clienteId)
+    .having(
+      filters?.status && filters.status !== 'all'
+        ? filters.status === 'novo'
+          ? sql`COUNT(DISTINCT DATE(${vendasApiRaw.vendaDataTs})) = 1`
+          : filters.status === 'ativo'
+            ? sql`MAX(${vendasApiRaw.vendaDataTs}) >= DATE_SUB(NOW(), INTERVAL 45 DAY) AND COUNT(DISTINCT DATE(${vendasApiRaw.vendaDataTs})) > 1`
+            : filters.status === 'em_risco'
+              ? sql`MAX(${vendasApiRaw.vendaDataTs}) < DATE_SUB(NOW(), INTERVAL 45 DAY) AND MAX(${vendasApiRaw.vendaDataTs}) >= DATE_SUB(NOW(), INTERVAL 90 DAY)`
+              : sql`MAX(${vendasApiRaw.vendaDataTs}) < DATE_SUB(NOW(), INTERVAL 90 DAY)`
+        : undefined
+    )
+    .orderBy(sql`MAX(${vendasApiRaw.vendaDataTs}) DESC`)
     .limit(500);
-  return rows;
+
+  return rows.map(r => ({ ...r, id: 0 }));
 }
 
+/**
+ * Stats de clientes calculados a partir de vendas_api_raw por orgId.
+ * Cada cliente é contado uma vez por unidade (agrupado por clienteId).
+ */
 export async function getClienteStats(orgId?: number, unitId?: number) {
   const db = await getDb();
   if (!db) return { total: 0, ativos: 0, emRisco: 0, perdidos: 0, novos: 0 };
-  // Calcula status dinamicamente:
-  // - novos: apenas 1 visita
-  // - em_risco: última venda > 45 dias
-  // - perdidos: última venda > 90 dias
-  // - ativos: última venda <= 45 dias e visitas > 1
-  const rows = await db.select({
-    total: sql<number>`COUNT(*)`,
-    novos: sql<number>`SUM(CASE WHEN ${dimensaoClientes.totalVisitas} = 1 THEN 1 ELSE 0 END)`,
-    emRisco: sql<number>`SUM(CASE WHEN ${dimensaoClientes.ultimaVenda} < DATE_SUB(NOW(), INTERVAL 45 DAY) AND ${dimensaoClientes.ultimaVenda} >= DATE_SUB(NOW(), INTERVAL 90 DAY) THEN 1 ELSE 0 END)`,
-    perdidos: sql<number>`SUM(CASE WHEN ${dimensaoClientes.ultimaVenda} < DATE_SUB(NOW(), INTERVAL 90 DAY) THEN 1 ELSE 0 END)`,
-    ativos: sql<number>`SUM(CASE WHEN ${dimensaoClientes.ultimaVenda} >= DATE_SUB(NOW(), INTERVAL 45 DAY) AND ${dimensaoClientes.totalVisitas} > 1 THEN 1 ELSE 0 END)`,
-  }).from(dimensaoClientes)
-  .where(orgId != null ? eq(dimensaoClientes.orgId, orgId) : undefined);
-  const r = rows[0] ?? {};
-  return {
-    total: Number(r.total ?? 0),
-    ativos: Number(r.ativos ?? 0),
-    emRisco: Number(r.emRisco ?? 0),
-    perdidos: Number(r.perdidos ?? 0),
-    novos: Number(r.novos ?? 0),
-  };
+
+  const whereClause = and(
+    isNotNull(vendasApiRaw.clienteId),
+    orgId != null ? eq(vendasApiRaw.orgId, orgId) : undefined,
+  );
+
+  // Agregar por cliente para obter ultima visita e total de visitas por unidade
+  const subRows = await db.select({
+    clienteId: vendasApiRaw.clienteId,
+    ultimaVenda: sql<Date>`MAX(${vendasApiRaw.vendaDataTs})`,
+    totalVisitas: sql<number>`COUNT(DISTINCT DATE(${vendasApiRaw.vendaDataTs}))`,
+  }).from(vendasApiRaw)
+    .where(whereClause)
+    .groupBy(vendasApiRaw.clienteId);
+
+  let total = 0, ativos = 0, emRisco = 0, perdidos = 0, novos = 0;
+  const now = Date.now();
+  const d45 = 45 * 24 * 60 * 60 * 1000;
+  const d90 = 90 * 24 * 60 * 60 * 1000;
+
+  for (const r of subRows) {
+    total++;
+    const ultima = r.ultimaVenda ? new Date(r.ultimaVenda).getTime() : 0;
+    const diff = now - ultima;
+    const visitas = Number(r.totalVisitas ?? 0);
+    if (visitas === 1) novos++;
+    else if (diff < d45) ativos++;
+    else if (diff < d90) emRisco++;
+    else perdidos++;
+  }
+
+  return { total, ativos, emRisco, perdidos, novos };
 }
 
 /** Clientes novos por mês (para análise de coorte) */
@@ -450,22 +467,39 @@ export async function getClientesNovosPorMes(meses: number = 6, orgId?: number) 
     .orderBy(sql`DATE_FORMAT(${vendasApiRaw.vendaDataTs}, '%Y-%m')`);
 }
 
-//** Retenção: clientes que voltaram no mês seguinte */
+/** Retenção mensal calculada a partir de vendas_api_raw por orgId */
 export async function getRetencaoMensal(orgId?: number) {
   const db = await getDb();
   if (!db) return [];
-  const conditions: any[] = [];
-  if (orgId != null) conditions.push(eq(dimensaoClientes.orgId, orgId));
-  return db.select({
-    mes: sql<string>`DATE_FORMAT(${dimensaoClientes.primeiraVenda}, '%Y-%m')`,
-    total: sql<number>`COUNT(*)`,
-    retornaram: sql<number>`SUM(CASE WHEN ${dimensaoClientes.totalVisitas} > 1 THEN 1 ELSE 0 END)`,
-  })
-    .from(dimensaoClientes)
-    .where(conditions.length > 0 ? and(...conditions) : undefined)
-    .groupBy(sql`DATE_FORMAT(${dimensaoClientes.primeiraVenda}, '%Y-%m')`)
-    .orderBy(sql`DATE_FORMAT(${dimensaoClientes.primeiraVenda}, '%Y-%m') DESC`)
-    .limit(12);
+
+  const whereClause = and(
+    isNotNull(vendasApiRaw.clienteId),
+    orgId != null ? eq(vendasApiRaw.orgId, orgId) : undefined,
+  );
+
+  // Agregar por cliente: primeira venda e total de dias distintos visitados
+  const clienteRows = await db.select({
+    clienteId: vendasApiRaw.clienteId,
+    primeiraVenda: sql<string>`DATE_FORMAT(MIN(${vendasApiRaw.vendaDataTs}), '%Y-%m')`,
+    totalVisitas: sql<number>`COUNT(DISTINCT DATE(${vendasApiRaw.vendaDataTs}))`,
+  }).from(vendasApiRaw)
+    .where(whereClause)
+    .groupBy(vendasApiRaw.clienteId);
+
+  // Agrupar por mês da primeira venda
+  const mesMap = new Map<string, { total: number; retornaram: number }>();
+  for (const r of clienteRows) {
+    const mes = r.primeiraVenda ?? 'unknown';
+    const entry = mesMap.get(mes) ?? { total: 0, retornaram: 0 };
+    entry.total++;
+    if (Number(r.totalVisitas) > 1) entry.retornaram++;
+    mesMap.set(mes, entry);
+  }
+
+  return Array.from(mesMap.entries())
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .slice(0, 12)
+    .map(([mes, v]) => ({ mes, total: v.total, retornaram: v.retornaram }));
 }
 
 export async function createCliente(data: typeof clientes.$inferInsert) {

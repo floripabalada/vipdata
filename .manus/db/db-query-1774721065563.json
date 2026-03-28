@@ -1,0 +1,60 @@
+{
+  "query": "SELECT clienteId, orgId, COUNT(*) as cnt \nFROM dimensao_clientes \nGROUP BY clienteId, orgId \nHAVING cnt > 1 \nLIMIT 10;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 4T7G3uAA8hnJwsB.9988144ed606 --database hFaf7LL37vSb7CmCUYsUy8 --execute SELECT clienteId, orgId, COUNT(*) as cnt \nFROM dimensao_clientes \nGROUP BY clienteId, orgId \nHAVING cnt > 1 \nLIMIT 10;",
+  "rows": [
+    {
+      "clienteId": "224345",
+      "orgId": "30024",
+      "cnt": "2"
+    },
+    {
+      "clienteId": "179481",
+      "orgId": "30012",
+      "cnt": "2"
+    },
+    {
+      "clienteId": "241345",
+      "orgId": "30025",
+      "cnt": "2"
+    },
+    {
+      "clienteId": "162557",
+      "orgId": "30012",
+      "cnt": "2"
+    },
+    {
+      "clienteId": "238607",
+      "orgId": "30024",
+      "cnt": "2"
+    },
+    {
+      "clienteId": "90915",
+      "orgId": "30010",
+      "cnt": "2"
+    },
+    {
+      "clienteId": "106209",
+      "orgId": "1",
+      "cnt": "2"
+    },
+    {
+      "clienteId": "37115",
+      "orgId": "30010",
+      "cnt": "2"
+    },
+    {
+      "clienteId": "40433",
+      "orgId": "30011",
+      "cnt": "2"
+    },
+    {
+      "clienteId": "200657",
+      "orgId": "30026",
+      "cnt": "2"
+    }
+  ],
+  "messages": [],
+  "stdout": "clienteId\torgId\tcnt\n224345\t30024\t2\n179481\t30012\t2\n241345\t30025\t2\n162557\t30012\t2\n238607\t30024\t2\n90915\t30010\t2\n106209\t1\t2\n37115\t30010\t2\n40433\t30011\t2\n200657\t30026\t2\n",
+  "stderr": "",
+  "execution_time_ms": 84
+}

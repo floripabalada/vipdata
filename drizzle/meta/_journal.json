@@ -36,6 +36,13 @@
       "when": 1774720001957,
       "tag": "0004_exotic_dagger",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1774720951298,
+      "tag": "0005_illegal_scarlet_witch",
+      "breakpoints": true
     }
   ]
 }

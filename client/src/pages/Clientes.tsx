@@ -173,7 +173,7 @@ export default function Clientes() {
                     {lista.map((c: any) => {
                       const s = STATUS_LABELS[c.status] ?? STATUS_LABELS.novo;
                       return (
-                        <TableRow key={c.id} className="border-border hover:bg-muted/30">
+                        <TableRow key={c.clienteId ?? String(c.id)} className="border-border hover:bg-muted/30">
                           <TableCell>
                             <div className="flex items-center gap-2">
                               <div className="h-7 w-7 rounded-full bg-primary/15 flex items-center justify-center text-primary text-xs font-bold shrink-0">
