@@ -8,7 +8,7 @@
 import { getDb } from "./db";
 import { orgs } from "../drizzle/schema";
 import { eq } from "drizzle-orm";
-import { syncVendas, updateDimensoes } from "./sync";
+import { syncVendas, syncVendasChunked, updateDimensoes } from "./sync";
 
 // ─── ESTADO EM MEMÓRIA ────────────────────────────────────────────────────────
 
@@ -162,15 +162,22 @@ export async function syncOneUnitByIdFull(orgId: number): Promise<void> {
   status.lastError = null;
   const t0 = Date.now();
   try {
-    const result = await syncVendas(inicio, fim, undefined, org.id, undefined, org.apiUnidadeId ?? undefined, org.apiHash ?? undefined);
-    if (!result.ok) throw new Error(result.error ?? "Erro desconhecido");
+    console.log(`[autoSync] Histórico: ${org.nome} — importando em blocos mensais de ${inicio} a ${fim}`);
+    const result = await syncVendasChunked(
+      inicio, fim,
+      undefined, org.id, undefined,
+      org.apiUnidadeId ?? undefined,
+      org.apiHash ?? undefined,
+      (msg) => console.log(`[autoSync] ${org.nome}: ${msg}`)
+    );
     await updateDimensoes(inicio, fim, org.id, undefined);
-    status.status = "success";
+    status.status = result.ok ? "success" : "error";
     status.lastRunAt = new Date();
-    status.insertedCount = result.inserted_count ?? 0;
-    status.fetchedCount = result.fetched_count ?? 0;
+    status.insertedCount = result.total_inserted;
+    status.fetchedCount = result.total_fetched;
     status.durationMs = Date.now() - t0;
-    status.lastError = null;
+    status.lastError = result.errors.length > 0 ? result.errors.slice(0, 3).join(" | ") : null;
+    if (!result.ok) throw new Error(result.errors[0] ?? "Erro desconhecido");
   } catch (err: unknown) {
     status.status = "error";
     status.lastRunAt = new Date();
@@ -218,16 +225,22 @@ export async function runFullHistorySync(): Promise<void> {
       status.lastError = null;
       const t0 = Date.now();
       try {
-        const result = await syncVendas(inicio, fim, undefined, org.id, undefined, org.apiUnidadeId ?? undefined, org.apiHash ?? undefined);
-        if (!result.ok) throw new Error(result.error ?? "Erro desconhecido");
+        console.log(`[autoSync] Histórico: ${org.nome} — importando em blocos mensais de ${inicio} a ${fim}`);
+        const result = await syncVendasChunked(
+          inicio, fim,
+          undefined, org.id, undefined,
+          org.apiUnidadeId ?? undefined,
+          org.apiHash ?? undefined,
+          (msg) => console.log(`[autoSync] ${org.nome}: ${msg}`)
+        );
         await updateDimensoes(inicio, fim, org.id, undefined);
-        status.status = "success";
+        status.status = result.ok ? "success" : "error";
         status.lastRunAt = new Date();
-        status.insertedCount = result.inserted_count ?? 0;
-        status.fetchedCount = result.fetched_count ?? 0;
+        status.insertedCount = result.total_inserted;
+        status.fetchedCount = result.total_fetched;
         status.durationMs = Date.now() - t0;
-        status.lastError = null;
-        console.log(`[autoSync] Histórico completo: ${org.nome} — ${result.inserted_count} registos`);
+        status.lastError = result.errors.length > 0 ? result.errors.slice(0, 3).join(" | ") : null;
+        console.log(`[autoSync] Histórico completo: ${org.nome} — ${result.total_inserted} registos em ${result.chunks} blocos mensais`);
       } catch (err: unknown) {
         status.status = "error";
         status.lastRunAt = new Date();

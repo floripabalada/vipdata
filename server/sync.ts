@@ -172,7 +172,7 @@ async function fetchFromExternalApi(
     const response = await fetch(url, {
       method: "GET",
       headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(30_000),
+      signal: AbortSignal.timeout(120_000), // 2 minutos — períodos longos podem demorar
     });
 
     if (!response.ok) {
@@ -596,8 +596,83 @@ export async function getSyncStats(): Promise<DatabaseStats> {
   };
 }
 
-// ─── HISTÓRICO DE SYNC ────────────────────────────────────────────────────────
+// ─── SYNC EM BLOCOS MENSAIS (para importação histórica) ──────────────────────────────────────
 
+/**
+ * Importa dados históricos em blocos mensais para evitar timeout da API.
+ * Chama syncVendas para cada mês entre inicio e fim, sequencialmente.
+ * Retorna o total de registos inseridos e erros por mês.
+ */
+export async function syncVendasChunked(
+  inicio: string,
+  fim: string,
+  userId?: number,
+  orgId?: number,
+  unitId?: number,
+  unidadeId?: string,
+  hashOverride?: string,
+  onProgress?: (msg: string) => void
+): Promise<{ ok: boolean; total_inserted: number; total_fetched: number; chunks: number; errors: string[]; total_ms: number }> {
+  const t0 = Date.now();
+  const errors: string[] = [];
+  let total_inserted = 0;
+  let total_fetched = 0;
+  let chunks = 0;
+
+  // Gerar lista de blocos mensais entre inicio e fim
+  const start = new Date(inicio + "T00:00:00-03:00");
+  const end = new Date(fim + "T23:59:59-03:00");
+
+  const months: { inicio: string; fim: string }[] = [];
+  const cur = new Date(start.getFullYear(), start.getMonth(), 1);
+  while (cur <= end) {
+    const y = cur.getFullYear();
+    const m = String(cur.getMonth() + 1).padStart(2, "0");
+    const lastDay = new Date(y, cur.getMonth() + 1, 0).getDate();
+    const chunkInicio = `${y}-${m}-01`;
+    const chunkFim = `${y}-${m}-${String(lastDay).padStart(2, "0")}`;
+    // Não ultrapassar a data fim
+    months.push({
+      inicio: chunkInicio,
+      fim: chunkFim > fim ? fim : chunkFim,
+    });
+    cur.setMonth(cur.getMonth() + 1);
+  }
+
+  onProgress?.(`Iniciando importação em ${months.length} blocos mensais...`);
+
+  for (const chunk of months) {
+    onProgress?.(`Processando ${chunk.inicio} → ${chunk.fim}...`);
+    try {
+      const result = await syncVendas(
+        chunk.inicio, chunk.fim,
+        userId, orgId, unitId, unidadeId, hashOverride
+      );
+      if (result.ok) {
+        total_inserted += result.inserted_count ?? 0;
+        total_fetched += result.fetched_count ?? 0;
+        chunks++;
+      } else {
+        errors.push(`${chunk.inicio}: ${result.error}`);
+      }
+    } catch (err: unknown) {
+      errors.push(`${chunk.inicio}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    // Pequena pausa entre blocos para não sobrecarregar a API
+    await new Promise(r => setTimeout(r, 500));
+  }
+
+  return {
+    ok: errors.length < months.length, // ok se pelo menos um bloco teve sucesso
+    total_inserted,
+    total_fetched,
+    chunks,
+    errors,
+    total_ms: Date.now() - t0,
+  };
+}
+
+// ─── HISTÓRICO DE SYNC ──────────────────────────────────────────────────────────────────
 export async function getSyncHistory(limit = 20) {
   const db = await getDb();
   if (!db) return [];

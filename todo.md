@@ -241,6 +241,9 @@
 - [x] Endpoint triggerFullHistorySync (todas as unidades) e triggerFullHistoryOrgSync (por unidade)
 - [x] Botão "Importar Histórico Completo" adicionado na página de Sincronização
 - [x] Sincronização histórica executa sequencialmente (não paralela) para não sobrecarregar a API
+- [x] CORRIGIDO: timeout de 30s aumentado para 120s na chamada à API externa
+- [x] CORRIGIDO: importação histórica agora usa syncVendasChunked (blocos mensais) em vez de uma única chamada com 6 anos de dados
+- [x] Cada bloco mensal é processado individualmente com pausa de 500ms entre blocos
 
 ## Dashboard — Card de Posição no Ranking
 - [x] Card clicavel que navega para /ranking-rede
