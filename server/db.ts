@@ -1088,7 +1088,7 @@ export async function getFaturamentoMensal6Meses(orgId?: number) {
     mesLabel: sql<string>`DATE_FORMAT(${vendasApiRaw.vendaDataTs}, '%b/%y')`,
     faturamento: sql<number>`ROUND(SUM(${vendasApiRaw.valorLiquido}), 2)`,
     atendimentos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.id})`,
-    ticketMedio: sql<number>`ROUND(SUM(${vendasApiRaw.valorLiquido}) / NULLIF(COUNT(DISTINCT ${vendasApiRaw.id}), 0), 2)`,
+    ticketMedio: sql<number>`ROUND(CASE WHEN COUNT(DISTINCT ${vendasApiRaw.id}) = 0 THEN 0 ELSE SUM(${vendasApiRaw.valorLiquido}) / COUNT(DISTINCT ${vendasApiRaw.id}) END, 2)`,
     clientes: sql<number>`COUNT(DISTINCT ${vendasApiRaw.clienteId})`,
   })
     .from(vendasApiRaw)
@@ -1098,7 +1098,10 @@ export async function getFaturamentoMensal6Meses(orgId?: number) {
         whereClause,
       )
     )
-    .groupBy(sql`DATE_FORMAT(${vendasApiRaw.vendaDataTs}, '%Y-%m')`)
+    .groupBy(
+      sql`DATE_FORMAT(${vendasApiRaw.vendaDataTs}, '%Y-%m')`,
+      sql`DATE_FORMAT(${vendasApiRaw.vendaDataTs}, '%b/%y')`
+    )
     .orderBy(sql`DATE_FORMAT(${vendasApiRaw.vendaDataTs}, '%Y-%m') ASC`);
 
   return rows.map(r => ({
