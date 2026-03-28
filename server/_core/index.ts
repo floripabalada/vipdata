@@ -7,7 +7,7 @@ import { registerOAuthRoutes } from "./oauth";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
-import { startAutoSyncScheduler } from "../autoSync";
+import { startAutoSyncScheduler, initSyncStatusMap } from "../autoSync";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -60,6 +60,8 @@ async function startServer() {
 
   server.listen(port, () => {
     console.log(`Server running on http://localhost:${port}/`);
+    // Inicializar mapa de estado (limpa qualquer "running" de sessões anteriores)
+    initSyncStatusMap().catch(console.error);
     // Iniciar sincronização automática de todas as unidades a cada 30 minutos
     startAutoSyncScheduler();
   });

@@ -33,6 +33,38 @@ let lastJobStartedAt: Date | null = null;
 let nextJobAt: Date | null = null;
 let jobTimer: ReturnType<typeof setTimeout> | null = null;
 
+/**
+ * Inicializa o mapa de estado ao arrancar o servidor.
+ * Carrega todas as orgs activas e define status "idle".
+ * Garante que estados "running" de sessões anteriores não persistam após reinício.
+ */
+export async function initSyncStatusMap(): Promise<void> {
+  try {
+    const db = await getDb();
+    if (!db) return;
+    const activeOrgs = await db
+      .select({ id: orgs.id, nome: orgs.nome, apiUnidadeId: orgs.apiUnidadeId })
+      .from(orgs)
+      .where(eq(orgs.status, "active"));
+    for (const org of activeOrgs) {
+      syncStatusMap.set(org.id, {
+        orgId: org.id,
+        orgNome: org.nome,
+        apiUnidadeId: org.apiUnidadeId ?? "",
+        status: "idle",
+        lastRunAt: null,
+        lastError: null,
+        insertedCount: 0,
+        fetchedCount: 0,
+        durationMs: null,
+      });
+    }
+    console.log(`[autoSync] Estado inicializado para ${activeOrgs.length} unidades activas.`);
+  } catch (err) {
+    console.error("[autoSync] Erro ao inicializar mapa de estado:", err);
+  }
+}
+
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
 /**
