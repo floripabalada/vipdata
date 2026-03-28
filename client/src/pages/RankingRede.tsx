@@ -112,12 +112,11 @@ export default function RankingRede() {
   const { user } = useAuth();
   const { activeOrgId, activeOrg, isMaster } = useUnit();
 
-  // Modo restrito: utilizador não é admin E está a ver uma unidade específica (não "todas")
-  // isMaster = true significa que o utilizador pode ver todas as unidades (admin ou gestor com acesso total)
-  // activeOrgId != null significa que há uma unidade específica seleccionada
+  // Modo restrito: qualquer utilizador (incluindo admin) que tenha uma unidade específica seleccionada.
+  // Apenas quando "Todas as Unidades" está seleccionado (activeOrgId === null) é que se vê tudo.
   const isAdmin = user?.role === "admin";
-  // Restrito quando: não é admin E tem uma unidade activa seleccionada (não "todas")
-  const isRestricted = !isAdmin && activeOrgId != null;
+  // Restrito sempre que há uma unidade activa seleccionada — independentemente do role
+  const isRestricted = activeOrgId != null;
   const myOrgId = activeOrgId;
 
   // Buscar lista de orgs
