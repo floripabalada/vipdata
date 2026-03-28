@@ -35,18 +35,34 @@ let jobTimer: ReturnType<typeof setTimeout> | null = null;
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
+/**
+ * Alcance para sincronização diária automática:
+ * Busca os últimos 13 meses (12 meses completos + mês corrente)
+ * para garantir que o comparativo de 6 meses e os dados históricos ficam sempre actualizados.
+ */
 function getDateRange(): { inicio: string; fim: string } {
   const now = new Date();
   const fim = now.toISOString().slice(0, 10);
   const start = new Date(now);
-  start.setDate(start.getDate() - 30);
+  // 13 meses atrás = 395 dias (cobre 12 meses completos + margem)
+  start.setDate(start.getDate() - 395);
   const inicio = start.toISOString().slice(0, 10);
   return { inicio, fim };
 }
 
+/**
+ * Alcance para sincronização histórica completa (usada na primeira carga ou reprocessamento).
+ * Busca desde 2020-01-01 até hoje para garantir que todos os dados históricos são importados.
+ */
+function getFullHistoryRange(): { inicio: string; fim: string } {
+  const now = new Date();
+  const fim = now.toISOString().slice(0, 10);
+  return { inicio: "2020-01-01", fim };
+}
+
 // ─── SINCRONIZAÇÃO DE UMA UNIDADE ─────────────────────────────────────────────
 
-// Sincroniza uma unidade pelo seu orgId (para uso externo via router)
+// Sincroniza uma unidade pelo seu orgId (para uso externo via router) — alcance diário (13 meses)
 export async function syncOneUnitById(orgId: number): Promise<void> {
   const db = await getDb();
   if (!db) throw new Error("Base de dados não disponível");
@@ -123,10 +139,117 @@ async function syncOneUnit(org: {
   }
 }
 
-// ─── JOB PRINCIPAL ────────────────────────────────────────────────────────────
+// Sincroniza uma unidade com alcance histórico completo (desde 2020-01-01)
+export async function syncOneUnitByIdFull(orgId: number): Promise<void> {
+  const db = await getDb();
+  if (!db) throw new Error("Base de dados não disponível");
+  const [org] = await db
+    .select({ id: orgs.id, nome: orgs.nome, apiUnidadeId: orgs.apiUnidadeId, apiHash: orgs.apiHash })
+    .from(orgs)
+    .where(eq(orgs.id, orgId))
+    .limit(1);
+  if (!org) throw new Error(`Unidade ${orgId} não encontrada`);
+  if (!syncStatusMap.has(org.id)) {
+    syncStatusMap.set(org.id, {
+      orgId: org.id, orgNome: org.nome, apiUnidadeId: org.apiUnidadeId ?? "",
+      status: "idle", lastRunAt: null, lastError: null,
+      insertedCount: 0, fetchedCount: 0, durationMs: null,
+    });
+  }
+  const { inicio, fim } = getFullHistoryRange();
+  const status = syncStatusMap.get(org.id)!;
+  status.status = "running";
+  status.lastError = null;
+  const t0 = Date.now();
+  try {
+    const result = await syncVendas(inicio, fim, undefined, org.id, undefined, org.apiUnidadeId ?? undefined, org.apiHash ?? undefined);
+    if (!result.ok) throw new Error(result.error ?? "Erro desconhecido");
+    await updateDimensoes(inicio, fim, org.id, undefined);
+    status.status = "success";
+    status.lastRunAt = new Date();
+    status.insertedCount = result.inserted_count ?? 0;
+    status.fetchedCount = result.fetched_count ?? 0;
+    status.durationMs = Date.now() - t0;
+    status.lastError = null;
+  } catch (err: unknown) {
+    status.status = "error";
+    status.lastRunAt = new Date();
+    status.durationMs = Date.now() - t0;
+    status.lastError = err instanceof Error ? err.message : String(err);
+    console.error(`[autoSync] Erro histórico na unidade ${org.nome} (id=${org.id}):`, err);
+    throw err;
+  }
+}
 
-export async function runAutoSync(): Promise<void> {
+// Sincroniza TODAS as unidades com alcance histórico completo (desde 2020-01-01)
+export async function runFullHistorySync(): Promise<void> {
   if (isJobRunning) {
+    console.log("[autoSync] Job já em execução, a ignorar.");
+    return;
+  }
+  isJobRunning = true;
+  lastJobStartedAt = new Date();
+  console.log(`[autoSync] Iniciando sincronização HISTÓRICA COMPLETA de todas as unidades em ${lastJobStartedAt.toISOString()}`);
+  try {
+    const db = await getDb();
+    if (!db) throw new Error("[autoSync] Base de dados não disponível");
+    const activeOrgs = await db
+      .select({ id: orgs.id, nome: orgs.nome, apiUnidadeId: orgs.apiUnidadeId, apiHash: orgs.apiHash })
+      .from(orgs)
+      .where(eq(orgs.status, "active"));
+    for (const org of activeOrgs) {
+      if (!syncStatusMap.has(org.id)) {
+        syncStatusMap.set(org.id, {
+          orgId: org.id, orgNome: org.nome, apiUnidadeId: org.apiUnidadeId ?? "",
+          status: "idle", lastRunAt: null, lastError: null,
+          insertedCount: 0, fetchedCount: 0, durationMs: null,
+        });
+      } else {
+        const entry = syncStatusMap.get(org.id)!;
+        entry.orgNome = org.nome;
+        entry.apiUnidadeId = org.apiUnidadeId ?? "";
+      }
+    }
+    // Executa sequencialmente para não sobrecarregar a API externa
+    for (const org of activeOrgs) {
+      const { inicio, fim } = getFullHistoryRange();
+      const status = syncStatusMap.get(org.id)!;
+      status.status = "running";
+      status.lastError = null;
+      const t0 = Date.now();
+      try {
+        const result = await syncVendas(inicio, fim, undefined, org.id, undefined, org.apiUnidadeId ?? undefined, org.apiHash ?? undefined);
+        if (!result.ok) throw new Error(result.error ?? "Erro desconhecido");
+        await updateDimensoes(inicio, fim, org.id, undefined);
+        status.status = "success";
+        status.lastRunAt = new Date();
+        status.insertedCount = result.inserted_count ?? 0;
+        status.fetchedCount = result.fetched_count ?? 0;
+        status.durationMs = Date.now() - t0;
+        status.lastError = null;
+        console.log(`[autoSync] Histórico completo: ${org.nome} — ${result.inserted_count} registos`);
+      } catch (err: unknown) {
+        status.status = "error";
+        status.lastRunAt = new Date();
+        status.durationMs = Date.now() - t0;
+        status.lastError = err instanceof Error ? err.message : String(err);
+        console.error(`[autoSync] Erro histórico na unidade ${org.nome} (id=${org.id}):`, err);
+      }
+    }
+    const allStatuses = Array.from(syncStatusMap.values());
+    const successCount = allStatuses.filter((s) => s.status === "success").length;
+    const errorCount = allStatuses.filter((s) => s.status === "error").length;
+    console.log(`[autoSync] Histórico completo concluído: ${successCount} sucesso(s), ${errorCount} erro(s).`);
+  } catch (err) {
+    console.error("[autoSync] Erro fatal no job histórico:", err);
+  } finally {
+    isJobRunning = false;
+  }
+}
+
+// ─── JOB PRINCIPAL ──────────────────────────────────────────────────────────────────
+
+export async function runAutoSync(): Promise<void> {if (isJobRunning) {
     console.log("[autoSync] Job já em execução, a ignorar.");
     return;
   }

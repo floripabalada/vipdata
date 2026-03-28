@@ -100,7 +100,15 @@ export default function Sincronizacao() {
 
   const triggerAllMutation = trpc.sync.triggerAllSync.useMutation({
     onSuccess: () => {
-      toast.success("Sincronização de todas as unidades iniciada!");
+      toast.success("Sincronização de todas as unidades iniciada! (últimos 13 meses)");
+      setTimeout(() => autoSyncQuery.refetch(), 1000);
+    },
+    onError: (err) => toast.error(`Erro: ${err.message}`),
+  });
+
+  const triggerFullHistoryMutation = trpc.sync.triggerFullHistorySync.useMutation({
+    onSuccess: () => {
+      toast.success("Sincronização histórica completa iniciada! Pode demorar vários minutos.", { duration: 8000 });
       setTimeout(() => autoSyncQuery.refetch(), 1000);
     },
     onError: (err) => toast.error(`Erro: ${err.message}`),
@@ -150,11 +158,21 @@ export default function Sincronizacao() {
           <Button
             size="sm"
             onClick={() => triggerAllMutation.mutate()}
-            disabled={triggerAllMutation.isPending || autoSync?.isRunning}
+            disabled={triggerAllMutation.isPending || triggerFullHistoryMutation.isPending || autoSync?.isRunning}
             className="bg-primary text-primary-foreground hover:opacity-90"
           >
             <Zap className="h-4 w-4 mr-2" />
-            {autoSync?.isRunning ? "A sincronizar..." : "Sincronizar Tudo Agora"}
+            {autoSync?.isRunning ? "A sincronizar..." : "Sincronizar Tudo (13 meses)"}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => triggerFullHistoryMutation.mutate()}
+            disabled={triggerAllMutation.isPending || triggerFullHistoryMutation.isPending || autoSync?.isRunning}
+            title="Busca todos os dados desde 2020-01-01 — pode demorar vários minutos"
+          >
+            <Database className="h-4 w-4 mr-2" />
+            {triggerFullHistoryMutation.isPending ? "A importar histórico..." : "Importar Histórico Completo"}
           </Button>
         </div>
       </div>

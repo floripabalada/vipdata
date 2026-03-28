@@ -24,7 +24,7 @@ import {
 } from "./db";
 import { TRPCError } from "@trpc/server";
 import { auditVendas, syncVendas, updateDimensoes, getSyncStats, getSyncHistory } from "./sync";
-import { getAutoSyncState, runAutoSync, syncOneUnitById } from "./autoSync";
+import { getAutoSyncState, runAutoSync, syncOneUnitById, runFullHistorySync, syncOneUnitByIdFull } from "./autoSync";
 import {
   criarGestor, listarGestores, actualizarUnidadesGestor,
   toggleGestorActivo, redefinirSenhaGestor, loginComEmailSenha, getOrgIdsPermitidos,
@@ -414,9 +414,22 @@ export const appRouter = router({
     triggerOrgSync: protectedProcedure
       .input(z.object({ orgId: z.number() }))
       .mutation(async ({ input }) => {
-        // Dispara sync de uma unidade específica em background
+        // Dispara sync de uma unidade específica em background (últimos 13 meses)
         syncOneUnitById(input.orgId).catch(console.error);
         return { ok: true, message: `Sincronização da unidade ${input.orgId} iniciada em background` };
+      }),
+    triggerFullHistorySync: protectedProcedure
+      .mutation(async () => {
+        // Dispara sincronização histórica completa (desde 2020-01-01) de todas as unidades
+        runFullHistorySync().catch(console.error);
+        return { ok: true, message: "Sincronização histórica completa de todas as unidades iniciada em background" };
+      }),
+    triggerFullHistoryOrgSync: protectedProcedure
+      .input(z.object({ orgId: z.number() }))
+      .mutation(async ({ input }) => {
+        // Dispara sincronização histórica completa de uma unidade específica
+        syncOneUnitByIdFull(input.orgId).catch(console.error);
+        return { ok: true, message: `Sincronização histórica completa da unidade ${input.orgId} iniciada em background` };
       }),
   }),
 

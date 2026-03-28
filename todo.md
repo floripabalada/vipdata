@@ -234,6 +234,14 @@
 - [x] Linha da unidade própria destacada com borda verde e badge "Sua unidade"
 - [x] Quando "todas as unidades" seleccionado: comportamento actual mantido
 
+## Sincronização — Correção de Upsert e Alcance Histórico
+- [x] Diagnosticado: getDateRange() buscava apenas 30 dias — corrigido para 395 dias (13 meses)
+- [x] Upsert já estava correcto (delete+insert por período e orgId, sem apagar dados de outros períodos)
+- [x] Novo modo "Importar Histórico Completo" busca desde 2020-01-01 até hoje
+- [x] Endpoint triggerFullHistorySync (todas as unidades) e triggerFullHistoryOrgSync (por unidade)
+- [x] Botão "Importar Histórico Completo" adicionado na página de Sincronização
+- [x] Sincronização histórica executa sequencialmente (não paralela) para não sobrecarregar a API
+
 ## Dashboard — Card de Posição no Ranking
 - [x] Card clicavel que navega para /ranking-rede
 - [x] Quando unidade seleccionada: mostra posição (1º/2º/3º com emoji, restantes com círculo), total de unidades e faturamento do período
