@@ -1,5 +1,7 @@
 import { useState, useMemo } from "react";
 import { trpc } from "@/lib/trpc";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { useUnit } from "@/contexts/UnitContext";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -50,6 +52,12 @@ function getPeriodos() {
 export default function Metas() {
 
   const utils = trpc.useUtils();
+  const { user } = useAuth();
+  const { activeOrgId, activeOrg, isMaster } = useUnit();
+
+  // Admin do sistema (role === 'admin') vê e gere todas as unidades.
+  // Gestores (isMaster === false ou activeOrgId definido) vêem apenas a sua unidade.
+  const isAdmin = user?.role === "admin";
 
   // Estado do modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -67,10 +75,12 @@ export default function Metas() {
   const periodoAtual = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
   const [filtroPeriodo, setFiltroPeriodo] = useState(periodoAtual);
 
-  // Dados
+  // Dados — se não é admin e há unidade activa, filtra pelo orgId da unidade
+  const filtroOrgId = isAdmin ? undefined : (activeOrgId ?? undefined);
+
   const { data: orgsData } = trpc.orgs.list.useQuery();
   const { data: metasData, isLoading } = trpc.metas.list.useQuery(
-    { periodo: filtroPeriodo || undefined },
+    { periodo: filtroPeriodo || undefined, orgId: filtroOrgId },
     { refetchInterval: 60000 }
   );
 
@@ -93,10 +103,16 @@ export default function Metas() {
     return new Map((rankingRede as any[]).map((r: any) => [r.orgId, Number(r.faturamento ?? 0)]));
   }, [rankingRede]);
 
+  // Orgs disponíveis para criar metas:
+  // Admin vê todas; gestor vê apenas a sua unidade activa
   const orgs = useMemo(() => {
     if (!orgsData) return [];
-    return (orgsData as any[]).filter((o: any) => o.status === "active");
-  }, [orgsData]);
+    const activas = (orgsData as any[]).filter((o: any) => o.status === "active");
+    if (isAdmin) return activas;
+    // Não-admin: mostra apenas a unidade activa (se houver)
+    if (activeOrgId != null) return activas.filter((o: any) => o.id === activeOrgId);
+    return activas;
+  }, [orgsData, isAdmin, activeOrgId]);
 
   const orgMap = useMemo(() => new Map(orgs.map((o: any) => [o.id, o.nome])), [orgs]);
 
@@ -138,6 +154,10 @@ export default function Metas() {
 
   function openCreate() {
     resetForm();
+    // Pré-seleccionar a unidade activa para não-admins
+    if (!isAdmin && activeOrgId != null) {
+      setFormOrgId(String(activeOrgId));
+    }
     setModalOpen(true);
   }
 
@@ -188,7 +208,12 @@ export default function Metas() {
     <div className="space-y-6">
       <PageHeader
         title="Metas de Faturamento"
-        subtitle="Defina e acompanhe metas mensais por unidade"
+        subtitle={isAdmin
+          ? "Defina e acompanhe metas mensais por unidade"
+          : activeOrg
+            ? `Metas da unidade: ${activeOrg.nome.replace(/^Barbearia VIP\s*[-–]\s*/i, "")}`
+            : "Seleccione uma unidade no menu lateral para gerir as suas metas"
+        }
         icon={<Target className="h-5 w-5" />}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -226,7 +251,9 @@ export default function Metas() {
           <div className="bg-card border border-border rounded-xl p-4 flex flex-col gap-1">
             <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Unidades com Meta</span>
             <span className="text-2xl font-bold text-primary">{metasComProgresso.length}</span>
-            <span className="text-[10px] text-muted-foreground">de {orgs.length} unidades activas</span>
+            <span className="text-[10px] text-muted-foreground">
+              {isAdmin ? `de ${orgs.length} unidades activas` : activeOrg?.nome.replace(/^Barbearia VIP\s*[-–]\s*/i, "") ?? ""}
+            </span>
           </div>
           <div className="bg-card border border-border rounded-xl p-4 flex flex-col gap-1">
             <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Metas Atingidas</span>
@@ -337,8 +364,8 @@ export default function Metas() {
         </div>
       )}
 
-      {/* Unidades sem meta */}
-      {orgsSemMeta.length > 0 && (
+      {/* Unidades sem meta — apenas admin vê todas as unidades sem meta */}
+      {isAdmin && orgsSemMeta.length > 0 && (
         <Card className="border-dashed border-border/60">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-muted-foreground">Unidades sem meta em {getPeriodoLabel(filtroPeriodo)}</CardTitle>
@@ -378,18 +405,25 @@ export default function Metas() {
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
               <Label>Unidade *</Label>
-              <Select value={formOrgId} onValueChange={setFormOrgId} disabled={!!editingMeta}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Seleccionar unidade..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {orgs.map((o: any) => (
-                    <SelectItem key={o.id} value={String(o.id)}>
-                      {o.nome.replace(/^Barbearia VIP\s*[-–]\s*/i, "")}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {/* Admin pode escolher qualquer unidade; gestor vê apenas a sua */}
+              {isAdmin ? (
+                <Select value={formOrgId} onValueChange={setFormOrgId} disabled={!!editingMeta}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Seleccionar unidade..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {orgs.map((o: any) => (
+                      <SelectItem key={o.id} value={String(o.id)}>
+                        {o.nome.replace(/^Barbearia VIP\s*[-–]\s*/i, "")}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <div className="px-3 py-2 rounded-md border border-border bg-muted/20 text-sm text-foreground">
+                  {activeOrg?.nome.replace(/^Barbearia VIP\s*[-–]\s*/i, "") ?? "Unidade não seleccionada"}
+                </div>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label>Período *</Label>

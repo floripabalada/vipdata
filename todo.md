@@ -224,3 +224,10 @@
 - [x] Página RaioXClientes.tsx com todas as secções visuais
 - [x] Rota /raio-x-clientes e item de menu abaixo de Clientes
 - [x] Teste vitest clientes.raioX UNAUTHORIZED (29 testes passando)
+
+## Metas — Filtro por Unidade
+- [x] Gestor vê e cria metas apenas para a sua unidade activa
+- [x] Admin vê e gere metas de todas as unidades
+- [x] Modal de criação: gestor vê unidade pré-seleccionada (não editavel); admin tem dropdown completo
+- [x] Secção "Unidades sem meta" visível apenas para admin
+- [x] Subtítulo dinâmico conforme contexto (admin vs gestor)
