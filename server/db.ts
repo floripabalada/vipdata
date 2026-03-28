@@ -455,8 +455,9 @@ export async function getFaturamentoDiario(filters: { dataInicio: string; dataFi
     lte(vendasApiRaw.vendaDataTs, toDateEnd(filters.dataFim)),
   ];
   if (filters.colaboradorNome) conditions.push(eq(vendasApiRaw.colaboradorNome, filters.colaboradorNome));
+  // TiDB requer alias explícito no SELECT para poder referenciar no GROUP BY
   return db.select({
-    dia: sql<string>`LEFT(${vendasApiRaw.vendaDataText}, 10)`,
+    dia: sql<string>`LEFT(${vendasApiRaw.vendaDataText}, 10) AS dia`,
     faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
     faturamentoLiquido: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     atendimentos: sql<number>`COUNT(*)`,
@@ -464,8 +465,8 @@ export async function getFaturamentoDiario(filters: { dataInicio: string; dataFi
   })
     .from(vendasApiRaw)
     .where(and(...conditions))
-    .groupBy(sql`LEFT(${vendasApiRaw.vendaDataText}, 10)`)
-    .orderBy(sql`LEFT(${vendasApiRaw.vendaDataText}, 10)`);
+    .groupBy(sql`dia`)
+    .orderBy(sql`dia`);
 }
 
 export async function getFaturamentoPorColaborador(filters: { dataInicio: string; dataFim: string; orgId?: number; unitId?: number }) {
@@ -495,8 +496,9 @@ export async function getFaturamentoPorColaborador(filters: { dataInicio: string
 export async function getFaturamentoMensal(meses: number = 12) {
   const db = await getDb();
   if (!db) return [];
+  // TiDB requer alias explícito no SELECT para poder referenciar no GROUP BY
   return db.select({
-    mes: sql<string>`CONCAT(SUBSTRING(${vendasApiRaw.vendaDataText},7,4),'-',SUBSTRING(${vendasApiRaw.vendaDataText},4,2))`,
+    mes: sql<string>`CONCAT(SUBSTRING(${vendasApiRaw.vendaDataText},7,4),'-',SUBSTRING(${vendasApiRaw.vendaDataText},4,2)) AS mes`,
     faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
     faturamentoLiquido: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     atendimentos: sql<number>`COUNT(*)`,
@@ -505,8 +507,8 @@ export async function getFaturamentoMensal(meses: number = 12) {
   })
     .from(vendasApiRaw)
     .where(gte(vendasApiRaw.vendaDataTs, sql`DATE_SUB(NOW(), INTERVAL ${meses} MONTH)`))
-    .groupBy(sql`CONCAT(SUBSTRING(${vendasApiRaw.vendaDataText},7,4),'-',SUBSTRING(${vendasApiRaw.vendaDataText},4,2))`)
-    .orderBy(sql`CONCAT(SUBSTRING(${vendasApiRaw.vendaDataText},7,4),'-',SUBSTRING(${vendasApiRaw.vendaDataText},4,2))`);
+    .groupBy(sql`mes`)
+    .orderBy(sql`mes`);
 }
 
 /** Faturamento por produto/serviço no período */

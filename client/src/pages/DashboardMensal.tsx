@@ -61,11 +61,17 @@ export default function DashboardMensal() {
 
   const chartData = useMemo(() => {
     if (!diario) return [];
-    return diario.map((d: any) => ({
-      dia: format(new Date(d.dia + "T00:00:00"), "dd/MM"),
-      Faturamento: Number(d.faturamento),
-      Atendimentos: Number(d.atendimentos),
-    }));
+    return diario.map((d: any) => {
+      const raw: string = d.dia ?? "";
+      const isoDate = raw.includes("/")
+        ? `${raw.slice(6, 10)}-${raw.slice(3, 5)}-${raw.slice(0, 2)}`
+        : raw;
+      return {
+        dia: format(new Date(isoDate + "T00:00:00"), "dd/MM"),
+        Faturamento: Number(d.faturamento),
+        Atendimentos: Number(d.atendimentos),
+      };
+    });
   }, [diario]);
 
   const totalColaboradores = porColaborador?.length ?? 0;
