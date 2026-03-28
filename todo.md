@@ -245,6 +245,12 @@
 - [x] CORRIGIDO: importação histórica agora usa syncVendasChunked (blocos mensais) em vez de uma única chamada com 6 anos de dados
 - [x] Cada bloco mensal é processado individualmente com pausa de 500ms entre blocos
 
+## Sincronização — Desactivar Auto-Sync ao Arrancar
+- [x] Removida execução automática ao arrancar o servidor (runAutoSync no startAutoSyncScheduler)
+- [x] Ajustado horário do scheduler para 08:00 BRT (11:00 UTC)
+- [x] Frontend não tinha chamadas automáticas ao carregar páginas (confirmado)
+- [x] Apenas: agendamento diário 08:00 BRT + botões manuais na página de Sincronização
+
 ## Dashboard — Card de Posição no Ranking
 - [x] Card clicavel que navega para /ranking-rede
 - [x] Quando unidade seleccionada: mostra posição (1º/2º/3º com emoji, restantes com círculo), total de unidades e faturamento do período

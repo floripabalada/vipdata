@@ -323,32 +323,31 @@ export async function runAutoSync(): Promise<void> {if (isJobRunning) {
 // ─── SCHEDULER ────────────────────────────────────────────────────────────────
 // Executa diariamente às 07:00 horário de Brasília (UTC-3 = 10:00 UTC)
 
-function getMsUntilNext0700BRT(): number {
+function getMsUntilNext0800BRT(): number {
   const now = new Date();
-  // Próximo 07:00 BRT = 10:00 UTC
+  // Próximo 08:00 BRT = 11:00 UTC
   const target = new Date(now);
-  target.setUTCHours(10, 0, 0, 0);
+  target.setUTCHours(11, 0, 0, 0);
   if (target.getTime() <= now.getTime()) {
-    // Já passou das 07:00 BRT hoje — agendar para amanhã
+    // Já passou das 08:00 BRT hoje — agendar para amanhã
     target.setUTCDate(target.getUTCDate() + 1);
   }
   return target.getTime() - now.getTime();
 }
 
 export function startAutoSyncScheduler(): void {
-  const msUntilFirst = getMsUntilNext0700BRT();
+  const msUntilFirst = getMsUntilNext0800BRT();
   const hoursUntil = (msUntilFirst / 3600000).toFixed(1);
   nextJobAt = new Date(Date.now() + msUntilFirst);
-  console.log(`[autoSync] Scheduler iniciado — próxima execução às 07:00 BRT (em ${hoursUntil}h).`);
+  console.log(`[autoSync] Scheduler iniciado — próxima execução automática às 08:00 BRT (em ${hoursUntil}h). Não executa ao arrancar.`);
 
-  // Executar imediatamente ao arrancar para carregar dados actuais
-  runAutoSync().catch(console.error);
+  // NÃO executar ao arrancar — apenas no horário agendado ou por solicitação manual
 
-  // Agendar execuções diárias às 07:00 BRT
+  // Agendar execuções diárias às 08:00 BRT
   function scheduleNext() {
-    const ms = getMsUntilNext0700BRT();
+    const ms = getMsUntilNext0800BRT();
     nextJobAt = new Date(Date.now() + ms);
-    console.log(`[autoSync] Próxima sincronização agendada para ${nextJobAt.toISOString()} (07:00 BRT).`);
+    console.log(`[autoSync] Próxima sincronização agendada para ${nextJobAt.toISOString()} (08:00 BRT).`);
     jobTimer = setTimeout(() => {
       runAutoSync()
         .catch(console.error)
