@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { trpc } from "@/lib/trpc";
+import { useUnit } from "@/contexts/UnitContext";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -34,8 +35,10 @@ export default function Servicos() {
   const dataInicio = `${ano}-${mes}-01`;
   const dataFim = format(endOfMonth(new Date(Number(ano), Number(mes) - 1, 1)), "yyyy-MM-dd");
 
+  const { activeOrgId } = useUnit();
+  const orgFilter = activeOrgId ? { orgId: activeOrgId } : {};
   // Dados reais: dimensão de produtos (acumulado total)
-  const { data: dimensao, isLoading: loadingDim } = trpc.servicos.list.useQuery({});
+  const { data: dimensao, isLoading: loadingDim } = trpc.servicos.list.useQuery(orgFilter);
   // Dados por período (mês seleccionado)
   const { data: comStats, isLoading: loadingStats } = trpc.servicos.comStats.useQuery({ dataInicio, dataFim });
 

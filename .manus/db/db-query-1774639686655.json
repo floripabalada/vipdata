@@ -1,0 +1,9 @@
+{
+  "query": "\nUPDATE orgs SET apiUnidadeId = '29', apiHash = 'y76y4lh2qvghfgue0iacpvjus3r5vy4x49mns37ky3rbak9bc9r2z8lm1w5n' WHERE id = 1;\nUPDATE vendas_api_raw SET orgId = 1 WHERE orgId IS NULL;\n",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 4T7G3uAA8hnJwsB.9988144ed606 --database hFaf7LL37vSb7CmCUYsUy8 --execute \nUPDATE orgs SET apiUnidadeId = '29', apiHash = 'y76y4lh2qvghfgue0iacpvjus3r5vy4x49mns37ky3rbak9bc9r2z8lm1w5n' WHERE id = 1;\nUPDATE vendas_api_raw SET orgId = 1 WHERE orgId IS NULL;\n",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 103
+}

@@ -1,0 +1,8 @@
+{
+  "query": "\nALTER TABLE orgs \n  ADD COLUMN apiUnidadeId varchar(50) NULL AFTER tenantKey,\n  ADD COLUMN apiHash varchar(200) NULL AFTER apiUnidadeId;\n\n-- Actualizar a org existente com os valores do ambiente (serão preenchidos via UI)\nUPDATE orgs SET apiUnidadeId = '29', apiHash = 'y76y4lh2qvghfgue0iacpvjus3r5vy4x49mns37ky3rbak9bc9r2z8lm1w5n' WHERE id = 1;\n",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 4T7G3uAA8hnJwsB.9988144ed606 --database hFaf7LL37vSb7CmCUYsUy8 --execute \nALTER TABLE orgs \n  ADD COLUMN apiUnidadeId varchar(50) NULL AFTER tenantKey,\n  ADD COLUMN apiHash varchar(200) NULL AFTER apiUnidadeId;\n\n-- Actualizar a org existente com os valores do ambiente (serão preenchidos via UI)\nUPDATE orgs SET apiUnidadeId = '29', apiHash = 'y76y4lh2qvghfgue0iacpvjus3r5vy4x49mns37ky3rbak9bc9r2z8lm1w5n' WHERE id = 1;\n",
+  "returncode": 1,
+  "logs": [
+    "ERROR 1054 (42S22) at line 2: Unknown column 'apiunidadeid' in 'orgs'"
+  ]
+}

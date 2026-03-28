@@ -25,6 +25,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
+import OrgSelector from "@/components/OrgSelector";
 import { trpc } from "@/lib/trpc";
 import {
   BarChart3,
@@ -84,13 +85,14 @@ function VipSidebar() {
 
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border bg-sidebar">
-      <SidebarHeader className="border-b border-sidebar-border p-4">
+      <SidebarHeader className="border-b border-sidebar-border p-4 space-y-3">
         <div className="flex items-center gap-2">
           <Sparkles className="h-6 w-6 text-primary shrink-0" />
           {!collapsed && (
             <span className="text-lg font-bold text-gradient-gold">VIP Data</span>
           )}
         </div>
+        <OrgSelector collapsed={collapsed} />
       </SidebarHeader>
 
       <SidebarContent className="px-2 py-2">

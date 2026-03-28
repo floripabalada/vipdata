@@ -1,0 +1,9 @@
+{
+  "query": "ALTER TABLE orgs ADD COLUMN apiUnidadeId varchar(50) NULL;",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 4T7G3uAA8hnJwsB.9988144ed606 --database hFaf7LL37vSb7CmCUYsUy8 --execute ALTER TABLE orgs ADD COLUMN apiUnidadeId varchar(50) NULL;",
+  "rows": [],
+  "messages": [],
+  "stdout": "",
+  "stderr": "",
+  "execution_time_ms": 230
+}

@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { trpc } from "@/lib/trpc";
+import { useUnit } from "@/contexts/UnitContext";
 import { KpiCard } from "@/components/KpiCard";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,23 +53,28 @@ const CustomTooltip = ({ active, payload, label }: any) => {
 export default function Dashboard() {
   const [period, setPeriod] = useState("30d");
   const dates = useMemo(() => getPeriodDates(period), [period]);
+  const { activeOrgId } = useUnit();
+  const orgFilter = activeOrgId ? { orgId: activeOrgId } : {};
 
   const { data: kpis, isLoading: loadingKpis } = trpc.dashboard.kpis.useQuery({
     dataInicio: dates.inicio,
     dataFim: dates.fim,
+    ...orgFilter,
   });
 
   const { data: diario, isLoading: loadingDiario } = trpc.dashboard.diario.useQuery({
     dataInicio: dates.inicio,
     dataFim: dates.fim,
+    ...orgFilter,
   });
 
   const { data: porColaborador, isLoading: loadingColab } = trpc.dashboard.porColaborador.useQuery({
     dataInicio: dates.inicio,
     dataFim: dates.fim,
+    ...orgFilter,
   });
 
-  const { data: clienteStats } = trpc.clientes.stats.useQuery({});
+  const { data: clienteStats } = trpc.clientes.stats.useQuery(orgFilter);
 
   const chartData = useMemo(() => {
     if (!diario) return [];

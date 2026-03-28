@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { trpc } from "@/lib/trpc";
+import { useUnit } from "@/contexts/UnitContext";
 import { KpiCard } from "@/components/KpiCard";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -112,10 +113,12 @@ export default function Faturamento() {
   const [novaVendaOpen, setNovaVendaOpen] = useState(false);
   const dates = useMemo(() => getPeriodDates(period), [period]);
 
-  const { data: kpis, isLoading: loadingKpis, refetch: refetchKpis } = trpc.dashboard.kpis.useQuery({ dataInicio: dates.inicio, dataFim: dates.fim });
-  const { data: diario, isLoading: loadingDiario, refetch: refetchDiario } = trpc.dashboard.diario.useQuery({ dataInicio: dates.inicio, dataFim: dates.fim });
-  const { data: porColaborador, refetch: refetchColab } = trpc.dashboard.porColaborador.useQuery({ dataInicio: dates.inicio, dataFim: dates.fim });
-  const { data: vendas, isLoading: loadingVendas, refetch: refetchVendas } = trpc.vendas.list.useQuery({ dataInicio: dates.inicio, dataFim: dates.fim });
+  const { activeOrgId } = useUnit();
+  const orgFilter = activeOrgId ? { orgId: activeOrgId } : {};
+  const { data: kpis, isLoading: loadingKpis, refetch: refetchKpis } = trpc.dashboard.kpis.useQuery({ dataInicio: dates.inicio, dataFim: dates.fim, ...orgFilter });
+  const { data: diario, isLoading: loadingDiario, refetch: refetchDiario } = trpc.dashboard.diario.useQuery({ dataInicio: dates.inicio, dataFim: dates.fim, ...orgFilter });
+  const { data: porColaborador, refetch: refetchColab } = trpc.dashboard.porColaborador.useQuery({ dataInicio: dates.inicio, dataFim: dates.fim, ...orgFilter });
+  const { data: vendas, isLoading: loadingVendas, refetch: refetchVendas } = trpc.vendas.list.useQuery({ dataInicio: dates.inicio, dataFim: dates.fim, ...orgFilter });
   const { data: colaboradores } = trpc.colaboradores.list.useQuery({ ativo: true });
   const { data: servicos } = trpc.servicos.list.useQuery({ ativo: true });
 

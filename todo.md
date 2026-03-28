@@ -95,3 +95,12 @@
 
 ## Correcção RangeError: Invalid time value
 - [x] Corrigir toDateEnd no db.ts: hora 26h inválida substituída por cálculo correcto (dia+1 02:59 UTC = 23:59 BRT)
+
+## Seletor de Unidade / Multi-Unidade
+- [x] UnitContext global com estado da unidade activa (id, nome, "todas")
+- [x] Seletor de unidade na sidebar abaixo da logo (dropdown com orgs/unidades)
+- [x] Opção "Ver Todas" para visão consolidada
+- [x] Todos os endpoints tRPC filtram por orgId quando seleccionado
+- [x] Campo orgId adicionado à tabela vendas_api_raw para identificar origem dos dados
+- [x] Sincronização suporta múltiplas unidades (cada org tem apiUnidadeId e apiHash próprios)
+- [x] Todas as páginas usam useUnit() e passam orgId nas queries

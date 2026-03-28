@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useUnit } from "@/contexts/UnitContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -37,6 +38,7 @@ function formatDate(d: Date | string | null | undefined): string {
 
 export default function Sincronizacao() {
   const { user } = useAuth();
+  const { activeOrgId, activeOrg } = useUnit();
   const [inicio, setInicio] = useState(firstDayOfMonth());
   const [fim, setFim] = useState(today());
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -182,7 +184,7 @@ export default function Sincronizacao() {
                 variant="outline"
                 size="sm"
                 className="w-full border-blue-500/30 text-blue-400 hover:bg-blue-500/10"
-                onClick={() => auditMutation.mutate({ inicio, fim })}
+                onClick={() => auditMutation.mutate({ inicio, fim, unidadeId: activeOrg?.apiUnidadeId ?? undefined, hashOverride: activeOrg?.apiHash ?? undefined })}
                 disabled={isLoading}
               >
                 {auditMutation.isPending ? (
@@ -206,7 +208,7 @@ export default function Sincronizacao() {
               <Button
                 size="sm"
                 className="w-full bg-amber-500 hover:bg-amber-600 text-black font-semibold"
-                onClick={() => syncMutation.mutate({ inicio, fim })}
+                onClick={() => syncMutation.mutate({ inicio, fim, orgId: activeOrgId ?? undefined, unidadeId: activeOrg?.apiUnidadeId ?? undefined, hashOverride: activeOrg?.apiHash ?? undefined })}
                 disabled={isLoading}
               >
                 {syncMutation.isPending ? (
@@ -231,7 +233,7 @@ export default function Sincronizacao() {
                 variant="outline"
                 size="sm"
                 className="w-full border-green-500/30 text-green-400 hover:bg-green-500/10"
-                onClick={() => dimMutation.mutate({ inicio, fim })}
+                onClick={() => dimMutation.mutate({ inicio, fim, orgId: activeOrgId ?? undefined })}
                 disabled={isLoading}
               >
                 {dimMutation.isPending ? (

@@ -151,11 +151,12 @@ function formatDateLocal(date: Date): string {
 async function fetchFromExternalApi(
   inicio: string,
   fim: string,
-  unidadeId?: string
+  unidadeId?: string,
+  hashOverride?: string
 ): Promise<{ vendas: VendaPayload[]; error?: string }> {
   const apiBaseUrl = process.env.API_BASE_URL;
   const apiUnidadeId = unidadeId || process.env.API_UNIDADE_ID;
-  const apiHash = process.env.API_HASH;
+  const apiHash = hashOverride || process.env.API_HASH;
 
   if (!apiBaseUrl || !apiUnidadeId || !apiHash) {
     return { vendas: [], error: "Credenciais da API externa não configuradas (API_BASE_URL, API_UNIDADE_ID, API_HASH)" };
@@ -204,7 +205,8 @@ async function fetchFromExternalApi(
 export async function auditVendas(
   inicio: string,
   fim: string,
-  unidadeId?: string
+  unidadeId?: string,
+  hashOverride?: string
 ): Promise<AuditVendasResult> {
   const t0 = Date.now();
   const db = await getDb();
@@ -225,7 +227,7 @@ export async function auditVendas(
   }
 
   // Buscar da API
-  const { vendas, error } = await fetchFromExternalApi(inicio, fim, unidadeId);
+  const { vendas, error } = await fetchFromExternalApi(inicio, fim, unidadeId, hashOverride);
   if (error) {
     return { ok: false, error, periodo_inicio: inicio, periodo_fim: fim, total_ms: Date.now() - t0 };
   }
@@ -272,7 +274,8 @@ export async function syncVendas(
   userId?: number,
   orgId?: number,
   unitId?: number,
-  unidadeId?: string
+  unidadeId?: string,
+  hashOverride?: string
 ): Promise<SyncVendasResult> {
   const t0 = Date.now();
   const db = await getDb();
@@ -282,7 +285,7 @@ export async function syncVendas(
   }
 
   // Buscar da API
-  const { vendas, error } = await fetchFromExternalApi(inicio, fim, unidadeId);
+  const { vendas, error } = await fetchFromExternalApi(inicio, fim, unidadeId, hashOverride);
   if (error) {
     const errLog: InsertSyncLog = {
       mode: "execute",

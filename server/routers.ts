@@ -64,14 +64,25 @@ export const appRouter = router({
   orgs: router({
     list: protectedProcedure.query(() => getAllOrgs()),
     create: protectedProcedure
-      .input(z.object({ nome: z.string().min(1), tenantKey: z.string().optional() }))
+      .input(z.object({
+        nome: z.string().min(1),
+        tenantKey: z.string().optional(),
+        apiUnidadeId: z.string().optional(),
+        apiHash: z.string().optional(),
+      }))
       .mutation(async ({ ctx, input }) => {
         if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
-        await createOrg({ nome: input.nome, tenantKey: input.tenantKey });
+        await createOrg({ nome: input.nome, tenantKey: input.tenantKey, apiUnidadeId: input.apiUnidadeId, apiHash: input.apiHash });
         return { success: true };
       }),
     update: protectedProcedure
-      .input(z.object({ id: z.number(), nome: z.string().optional(), status: z.enum(["active", "inactive"]).optional() }))
+      .input(z.object({
+        id: z.number(),
+        nome: z.string().optional(),
+        status: z.enum(["active", "inactive"]).optional(),
+        apiUnidadeId: z.string().optional(),
+        apiHash: z.string().optional(),
+      }))
       .mutation(async ({ ctx, input }) => {
         if (ctx.user.role !== "admin") throw new TRPCError({ code: "FORBIDDEN" });
         const { id, ...data } = input;
@@ -201,7 +212,7 @@ export const appRouter = router({
   // ─── COMISSÕES ──────────────────────────────────────────────────────────
   comissoes: router({
     regras: protectedProcedure
-      .input(z.object({ colaboradorId: z.number().optional() }).optional())
+      .input(z.object({ colaboradorId: z.number().optional(), orgId: z.number().optional() }).optional())
       .query(({ input }) => getRegrasComissao(input?.colaboradorId)),
     criarRegra: protectedProcedure
       .input(z.object({ colaboradorId: z.number(), tipoCalculo: z.enum(["percentual", "fixo", "escalonado"]), percentual: z.string().optional(), valorFixo: z.string().optional(), metaMinima: z.string().optional(), descricao: z.string().optional(), orgId: z.number().optional(), unitId: z.number().optional() }))
@@ -275,11 +286,11 @@ export const appRouter = router({
   // ─── SYNC ───────────────────────────────────────────────────────────────
   sync: router({
     audit: protectedProcedure
-      .input(z.object({ inicio: z.string(), fim: z.string(), unidadeId: z.string().optional() }))
-      .mutation(async ({ input }) => auditVendas(input.inicio, input.fim, input.unidadeId)),
+      .input(z.object({ inicio: z.string(), fim: z.string(), unidadeId: z.string().optional(), hashOverride: z.string().optional() }))
+      .mutation(async ({ input }) => auditVendas(input.inicio, input.fim, input.unidadeId, input.hashOverride)),
     execute: protectedProcedure
-      .input(z.object({ inicio: z.string(), fim: z.string(), unidadeId: z.string().optional(), userId: z.number().optional(), orgId: z.number().optional(), unitId: z.number().optional() }))
-      .mutation(async ({ ctx, input }) => syncVendas(input.inicio, input.fim, ctx.user.id, input.orgId, input.unitId, input.unidadeId)),
+      .input(z.object({ inicio: z.string(), fim: z.string(), unidadeId: z.string().optional(), hashOverride: z.string().optional(), userId: z.number().optional(), orgId: z.number().optional(), unitId: z.number().optional() }))
+      .mutation(async ({ ctx, input }) => syncVendas(input.inicio, input.fim, ctx.user.id, input.orgId, input.unitId, input.unidadeId, input.hashOverride)),
     updateDimensoes: protectedProcedure
       .input(z.object({ inicio: z.string(), fim: z.string(), orgId: z.number().optional(), unitId: z.number().optional() }).optional())
       .mutation(async ({ input }) => updateDimensoes(input?.inicio ?? '2020-01-01', input?.fim ?? new Date().toISOString().slice(0, 10), input?.orgId, input?.unitId)),

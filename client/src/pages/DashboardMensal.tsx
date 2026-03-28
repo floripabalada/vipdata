@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { trpc } from "@/lib/trpc";
+import { useUnit } from "@/contexts/UnitContext";
 import { KpiCard } from "@/components/KpiCard";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,9 +53,11 @@ export default function DashboardMensal() {
   const dataInicio = `${ano}-${mes}-01`;
   const dataFim = format(endOfMonth(new Date(Number(ano), Number(mes) - 1, 1)), "yyyy-MM-dd");
 
-  const { data: kpis, isLoading: loadingKpis } = trpc.dashboard.kpis.useQuery({ dataInicio, dataFim });
-  const { data: diario, isLoading: loadingDiario } = trpc.dashboard.diario.useQuery({ dataInicio, dataFim });
-  const { data: porColaborador, isLoading: loadingColab } = trpc.dashboard.porColaborador.useQuery({ dataInicio, dataFim });
+  const { activeOrgId } = useUnit();
+  const orgFilter = activeOrgId ? { orgId: activeOrgId } : {};
+  const { data: kpis, isLoading: loadingKpis } = trpc.dashboard.kpis.useQuery({ dataInicio, dataFim, ...orgFilter });
+  const { data: diario, isLoading: loadingDiario } = trpc.dashboard.diario.useQuery({ dataInicio, dataFim, ...orgFilter });
+  const { data: porColaborador, isLoading: loadingColab } = trpc.dashboard.porColaborador.useQuery({ dataInicio, dataFim, ...orgFilter });
 
   const chartData = useMemo(() => {
     if (!diario) return [];

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
+import { useUnit } from "@/contexts/UnitContext";
 import { KpiCard } from "@/components/KpiCard";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
@@ -74,10 +75,13 @@ export default function Clientes() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [novoOpen, setNovoOpen] = useState(false);
 
-  const { data: stats, refetch: refetchStats } = trpc.clientes.stats.useQuery({});
+  const { activeOrgId } = useUnit();
+  const orgFilter = activeOrgId ? { orgId: activeOrgId } : {};
+  const { data: stats, refetch: refetchStats } = trpc.clientes.stats.useQuery(orgFilter);
   const { data: lista, isLoading, refetch } = trpc.clientes.list.useQuery({
     search: search || undefined,
     status: statusFilter !== "all" ? statusFilter : undefined,
+    ...orgFilter,
   });
 
   const pieData = stats ? [

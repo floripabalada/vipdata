@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { trpc } from "@/lib/trpc";
+import { useUnit } from "@/contexts/UnitContext";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -109,8 +110,10 @@ function EditarComentariosDialog({ open, onClose, onSuccess, relatorio }: { open
 export default function Relatorios() {
   const [novoOpen, setNovoOpen] = useState(false);
   const [editRelatorio, setEditRelatorio] = useState<any>(null);
+  const { activeOrgId } = useUnit();
+  const orgFilter = activeOrgId ? { orgId: activeOrgId } : {};
 
-  const { data: semanais, isLoading, refetch } = trpc.relatorios.semanais.useQuery({ limit: 20 });
+  const { data: semanais, isLoading, refetch } = trpc.relatorios.semanais.useQuery({ limit: 20, ...orgFilter });
 
   // Agrupamento mensal
   const mensais = useMemo(() => {

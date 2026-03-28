@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { trpc } from "@/lib/trpc";
+import { useUnit } from "@/contexts/UnitContext";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -121,9 +122,11 @@ export default function Comissoes() {
   const [lancarOpen, setLancarOpen] = useState(false);
   const [periodoFiltro, setPeriodoFiltro] = useState(format(new Date(), "yyyy-MM"));
 
-  const { data: colaboradores } = trpc.colaboradores.list.useQuery({ ativo: true });
-  const { data: regras, refetch: refetchRegras } = trpc.comissoes.regras.useQuery({});
-  const { data: comissoes, refetch: refetchComissoes } = trpc.comissoes.list.useQuery({ periodo: periodoFiltro });
+  const { activeOrgId } = useUnit();
+  const orgFilter = activeOrgId ? { orgId: activeOrgId } : {};
+  const { data: colaboradores } = trpc.colaboradores.list.useQuery({ ativo: true, ...orgFilter });
+  const { data: regras, refetch: refetchRegras } = trpc.comissoes.regras.useQuery(orgFilter);
+  const { data: comissoes, refetch: refetchComissoes } = trpc.comissoes.list.useQuery({ periodo: periodoFiltro, ...orgFilter });
 
   const periodoOptions = useMemo(() => {
     return Array.from({ length: 12 }, (_, i) => {

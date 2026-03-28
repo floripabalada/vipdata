@@ -34,6 +34,8 @@ export const orgs = mysqlTable("orgs", {
   nome: varchar("nome", { length: 255 }).notNull(),
   status: mysqlEnum("status", ["active", "inactive"]).default("active").notNull(),
   tenantKey: varchar("tenantKey", { length: 100 }),
+  apiUnidadeId: varchar("apiUnidadeId", { length: 50 }),
+  apiHash: varchar("apiHash", { length: 200 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });

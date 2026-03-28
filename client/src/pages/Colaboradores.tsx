@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
+import { useUnit } from "@/contexts/UnitContext";
 import { PageHeader } from "@/components/PageHeader";
 import { EmptyState } from "@/components/EmptyState";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -116,22 +117,21 @@ export default function Colaboradores() {
   const [folgaOpen, setFolgaOpen] = useState(false);
   const [mesFolgas, setMesFolgas] = useState(format(new Date(), "yyyy-MM"));
 
-  const { data: lista, isLoading, refetch } = trpc.colaboradores.list.useQuery({ ativo: true });
+  const { activeOrgId } = useUnit();
+  const orgFilter = activeOrgId ? { orgId: activeOrgId } : {};
+  const { data: lista, isLoading, refetch } = trpc.colaboradores.list.useQuery({ ativo: true, ...orgFilter });
   const { data: folgas, refetch: refetchFolgas } = trpc.folgas.list.useQuery({ mes: mesFolgas });
-
   const deleteFolga = trpc.folgas.delete.useMutation({
     onSuccess: () => { toast.success("Folga removida"); refetchFolgas(); },
     onError: () => toast.error("Erro ao remover folga"),
   });
-
   const toggleAtivo = trpc.colaboradores.update.useMutation({
     onSuccess: () => { toast.success("Status atualizado"); refetch(); },
   });
-
   const hoje = new Date();
   const dataInicio = format(startOfMonth(hoje), "yyyy-MM-dd");
   const dataFim = format(endOfMonth(hoje), "yyyy-MM-dd");
-  const { data: desempenho } = trpc.dashboard.porColaborador.useQuery({ dataInicio, dataFim });
+  const { data: desempenho } = trpc.dashboard.porColaborador.useQuery({ dataInicio, dataFim, ...orgFilter });
 
   const formatCurrency = (v: number) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(v);
 
