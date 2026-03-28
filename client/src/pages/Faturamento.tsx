@@ -266,7 +266,7 @@ export default function Faturamento() {
                   <TableRow key={v.id} className="border-border hover:bg-muted/30">
                     <TableCell className="text-sm text-muted-foreground">{v.vendaDataText ?? (v.dataVenda ? new Date(v.dataVenda).toLocaleDateString("pt-BR") : "—")}</TableCell>
                     <TableCell className="text-sm">{String(v.colaboradorNome ?? v.colaboradorId ?? "—").replace(/_/g, " ")}</TableCell>
-                    <TableCell className="text-right text-sm font-semibold text-primary">{formatCurrency(Number(v.valorBruto ?? v.valor ?? 0))}</TableCell>
+                    <TableCell className="text-right text-sm font-semibold text-primary">{formatCurrency(Number(v.valorLiquido ?? v.valorBruto ?? v.valor ?? 0))}</TableCell>
                     <TableCell className="text-sm text-muted-foreground">{v.produto ?? v.observacao ?? "—"}</TableCell>
                   </TableRow>
                 ))}

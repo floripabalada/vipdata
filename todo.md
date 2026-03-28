@@ -245,6 +245,15 @@
 - [x] CORRIGIDO: importação histórica agora usa syncVendasChunked (blocos mensais) em vez de uma única chamada com 6 anos de dados
 - [x] Cada bloco mensal é processado individualmente com pausa de 500ms entre blocos
 
+## Faturamento — Usar valorLiquido em vez de valorBruto
+- [x] Substituir SUM(valorBruto) por SUM(valorLiquido) em todos os cálculos de faturamento no db.ts (30 ocorrências)
+- [x] Substituir SUM(valorBruto) por SUM(valorLiquido) no cálculo de ticket médio
+- [x] Substituir SUM(valorBruto) por SUM(valorLiquido) no cálculo de extras (valor)
+- [x] Substituir SUM(valorBruto) por SUM(valorLiquido) no ordenamento (ORDER BY) do ranking
+- [x] routers.ts não tinha cálculos directos com valorBruto (confirmado)
+- [x] Frontend Faturamento.tsx: lista de vendas agora usa valorLiquido
+- [x] Mantido: faturamentoBruto nas Comissões continua usando valorBruto (campo de comparação)
+
 ## Sincronização — Desactivar Auto-Sync ao Arrancar
 - [x] Removida execução automática ao arrancar o servidor (runAutoSync no startAutoSyncScheduler)
 - [x] Ajustado horário do scheduler para 08:00 BRT (11:00 UTC)

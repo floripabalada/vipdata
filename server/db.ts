@@ -179,10 +179,10 @@ export async function getColaboradorDesempenho(colaboradorNome: string, dataInic
   if (!db) return null;
   const rows = await db.select({
     atendimentos: sql<number>`COUNT(*)`,
-    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
+    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     faturamentoLiquido: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     clientesUnicos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.clienteId})`,
-    ticketMedio: sql<number>`CASE WHEN COUNT(*) > 0 THEN SUM(${vendasApiRaw.valorBruto}) / COUNT(*) ELSE 0 END`,
+    ticketMedio: sql<number>`CASE WHEN COUNT(*) > 0 THEN SUM(${vendasApiRaw.valorLiquido}) / COUNT(*) ELSE 0 END`,
   })
     .from(vendasApiRaw)
     .where(and(
@@ -201,10 +201,10 @@ export async function getRankingColaboradores(dataInicio: string, dataFim: strin
     colaboradorNome: vendasApiRaw.colaboradorNome,
     colaboradorId: vendasApiRaw.colaboradorId,
     atendimentos: sql<number>`COUNT(*)`,
-    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
+    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     faturamentoLiquido: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     clientesUnicos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.clienteId})`,
-    ticketMedio: sql<number>`CASE WHEN COUNT(*) > 0 THEN SUM(${vendasApiRaw.valorBruto}) / COUNT(*) ELSE 0 END`,
+    ticketMedio: sql<number>`CASE WHEN COUNT(*) > 0 THEN SUM(${vendasApiRaw.valorLiquido}) / COUNT(*) ELSE 0 END`,
   })
     .from(vendasApiRaw)
     .where(and(
@@ -213,7 +213,7 @@ export async function getRankingColaboradores(dataInicio: string, dataFim: strin
       ne(vendasApiRaw.colaboradorNome, ""),
     ))
     .groupBy(vendasApiRaw.colaboradorNome, vendasApiRaw.colaboradorId)
-    .orderBy(sql`SUM(${vendasApiRaw.valorBruto}) DESC`);
+    .orderBy(sql`SUM(${vendasApiRaw.valorLiquido}) DESC`);
 }
 
 /** Ranking completo de colaboradores com todos os KPIs (para o card de desempenho por barbeiro) */
@@ -232,19 +232,19 @@ export async function getRankingColaboradoresCompleto(filters: { dataInicio: str
   const rows = await db.select({
     colaboradorNome: vendasApiRaw.colaboradorNome,
     colaboradorId: vendasApiRaw.colaboradorId,
-    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
+    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     atendimentos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.vendaId})`,
-    ticketMedio: sql<number>`CASE WHEN COUNT(DISTINCT ${vendasApiRaw.vendaId}) > 0 THEN SUM(${vendasApiRaw.valorBruto}) / COUNT(DISTINCT ${vendasApiRaw.vendaId}) ELSE 0 END`,
+    ticketMedio: sql<number>`CASE WHEN COUNT(DISTINCT ${vendasApiRaw.vendaId}) > 0 THEN SUM(${vendasApiRaw.valorLiquido}) / COUNT(DISTINCT ${vendasApiRaw.vendaId}) ELSE 0 END`,
     clientesUnicos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.clienteId})`,
     diasTrabalhados: sql<number>`COUNT(DISTINCT LEFT(${vendasApiRaw.vendaDataText}, 10))`,
     extrasQtd: sql<number>`SUM(CASE WHEN NOT (${sql.raw(SERVICOS_BASE_PATTERN)}) AND NOT (${sql.raw(PRODUTOS_FISICOS_PATTERN)}) AND ${vendasApiRaw.produto} != '' THEN 1 ELSE 0 END)`,
-    extrasValor: sql<number>`COALESCE(SUM(CASE WHEN NOT (${sql.raw(SERVICOS_BASE_PATTERN)}) AND NOT (${sql.raw(PRODUTOS_FISICOS_PATTERN)}) AND ${vendasApiRaw.produto} != '' THEN ${vendasApiRaw.valorBruto} ELSE 0 END), 0)`,
+    extrasValor: sql<number>`COALESCE(SUM(CASE WHEN NOT (${sql.raw(SERVICOS_BASE_PATTERN)}) AND NOT (${sql.raw(PRODUTOS_FISICOS_PATTERN)}) AND ${vendasApiRaw.produto} != '' THEN ${vendasApiRaw.valorLiquido} ELSE 0 END), 0)`,
     servicosTotais: sql<number>`SUM(CASE WHEN NOT (${sql.raw(PRODUTOS_FISICOS_PATTERN)}) AND ${vendasApiRaw.produto} != '' THEN 1 ELSE 0 END)`,
   })
     .from(vendasApiRaw)
     .where(and(...conditions))
     .groupBy(vendasApiRaw.colaboradorNome, vendasApiRaw.colaboradorId)
-    .orderBy(sql`SUM(${vendasApiRaw.valorBruto}) DESC`);
+    .orderBy(sql`SUM(${vendasApiRaw.valorLiquido}) DESC`);
 
   // Clientes novos por colaborador: clientes cuja primeira venda (em qualquer período) foi feita por este colaborador
   // Simplificação: clientes que aparecem pela primeira vez no período com este colaborador
@@ -326,15 +326,15 @@ export async function getServicosComStats(dataInicio: string, dataFim: string, o
   return db.select({
     produto: vendasApiRaw.produto,
     qtdVendas: sql<number>`COUNT(*)`,
-    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
+    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     faturamentoLiquido: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
-    ticketMedio: sql<number>`CASE WHEN COUNT(*) > 0 THEN SUM(${vendasApiRaw.valorBruto}) / COUNT(*) ELSE 0 END`,
+    ticketMedio: sql<number>`CASE WHEN COUNT(*) > 0 THEN SUM(${vendasApiRaw.valorLiquido}) / COUNT(*) ELSE 0 END`,
     clientesUnicos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.clienteId})`,
   })
     .from(vendasApiRaw)
     .where(and(...conditions))
     .groupBy(vendasApiRaw.produto)
-    .orderBy(sql`SUM(${vendasApiRaw.valorBruto}) DESC`);
+    .orderBy(sql`SUM(${vendasApiRaw.valorLiquido}) DESC`);
 }
 
 export async function createServico(data: typeof servicos.$inferInsert) {
@@ -546,14 +546,14 @@ export async function getDashboardKpisCompleto(filters: { dataInicio: string; da
   if (filters.orgId) conditions.push(eq(vendasApiRaw.orgId, filters.orgId));
 
   const rows = await db.select({
-    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
+    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     faturamentoLiquido: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     // Atendimentos = vendas únicas (por vendaId)
     atendimentos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.vendaId})`,
     clientesUnicos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.clienteId})`,
     // Extras = serviços que não são base nem produtos físicos
     extrasQtd: sql<number>`SUM(CASE WHEN NOT (${sql.raw(SERVICOS_BASE_PATTERN)}) AND NOT (${sql.raw(PRODUTOS_FISICOS_PATTERN)}) AND ${vendasApiRaw.produto} != '' THEN 1 ELSE 0 END)`,
-    extrasValor: sql<number>`COALESCE(SUM(CASE WHEN NOT (${sql.raw(SERVICOS_BASE_PATTERN)}) AND NOT (${sql.raw(PRODUTOS_FISICOS_PATTERN)}) AND ${vendasApiRaw.produto} != '' THEN ${vendasApiRaw.valorBruto} ELSE 0 END), 0)`,
+    extrasValor: sql<number>`COALESCE(SUM(CASE WHEN NOT (${sql.raw(SERVICOS_BASE_PATTERN)}) AND NOT (${sql.raw(PRODUTOS_FISICOS_PATTERN)}) AND ${vendasApiRaw.produto} != '' THEN ${vendasApiRaw.valorLiquido} ELSE 0 END), 0)`,
     // Serviços totais = todos os registros com produto (base + extras, exceto produtos físicos)
     servicosTotais: sql<number>`SUM(CASE WHEN NOT (${sql.raw(PRODUTOS_FISICOS_PATTERN)}) AND ${vendasApiRaw.produto} != '' THEN 1 ELSE 0 END)`,
     // Dias trabalhados = dias distintos com faturamento
@@ -608,7 +608,7 @@ export async function getFaturamentoDiario(filters: { dataInicio: string; dataFi
   // TiDB requer alias explícito no SELECT para poder referenciar no GROUP BY
   return db.select({
     dia: sql<string>`LEFT(${vendasApiRaw.vendaDataText}, 10) AS dia`,
-    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
+    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     faturamentoLiquido: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     atendimentos: sql<number>`COUNT(*)`,
     clientesUnicos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.clienteId})`,
@@ -631,16 +631,16 @@ export async function getFaturamentoPorColaborador(filters: { dataInicio: string
   return db.select({
     colaboradorNome: vendasApiRaw.colaboradorNome,
     colaboradorId: vendasApiRaw.colaboradorId,
-    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
+    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     faturamentoLiquido: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     atendimentos: sql<number>`COUNT(*)`,
     clientesUnicos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.clienteId})`,
-    ticketMedio: sql<number>`CASE WHEN COUNT(*) > 0 THEN SUM(${vendasApiRaw.valorBruto}) / COUNT(*) ELSE 0 END`,
+    ticketMedio: sql<number>`CASE WHEN COUNT(*) > 0 THEN SUM(${vendasApiRaw.valorLiquido}) / COUNT(*) ELSE 0 END`,
   })
     .from(vendasApiRaw)
     .where(and(...conditions))
     .groupBy(vendasApiRaw.colaboradorNome, vendasApiRaw.colaboradorId)
-    .orderBy(sql`SUM(${vendasApiRaw.valorBruto}) DESC`);
+    .orderBy(sql`SUM(${vendasApiRaw.valorLiquido}) DESC`);
 }
 
 /** Faturamento mensal agrupado (para dashboard mensal) */
@@ -652,11 +652,11 @@ export async function getFaturamentoMensal(meses: number = 12, orgId?: number) {
   // TiDB requer alias explícito no SELECT para poder referenciar no GROUP BY
   return db.select({
     mes: sql<string>`CONCAT(SUBSTRING(${vendasApiRaw.vendaDataText},7,4),'-',SUBSTRING(${vendasApiRaw.vendaDataText},4,2)) AS mes`,
-    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
+    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     faturamentoLiquido: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     atendimentos: sql<number>`COUNT(*)`,
     clientesUnicos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.clienteId})`,
-    ticketMedio: sql<number>`CASE WHEN COUNT(*) > 0 THEN SUM(${vendasApiRaw.valorBruto}) / COUNT(*) ELSE 0 END`,
+    ticketMedio: sql<number>`CASE WHEN COUNT(*) > 0 THEN SUM(${vendasApiRaw.valorLiquido}) / COUNT(*) ELSE 0 END`,
   })
     .from(vendasApiRaw)
     .where(and(...conds))
@@ -676,14 +676,14 @@ export async function getFaturamentoPorProduto(dataInicio: string, dataFim: stri
   return db.select({
     produto: vendasApiRaw.produto,
     qtdVendas: sql<number>`COUNT(*)`,
-    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
+    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     faturamentoLiquido: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
-    ticketMedio: sql<number>`CASE WHEN COUNT(*) > 0 THEN SUM(${vendasApiRaw.valorBruto}) / COUNT(*) ELSE 0 END`,
+    ticketMedio: sql<number>`CASE WHEN COUNT(*) > 0 THEN SUM(${vendasApiRaw.valorLiquido}) / COUNT(*) ELSE 0 END`,
   })
     .from(vendasApiRaw)
     .where(and(...conds))
     .groupBy(vendasApiRaw.produto)
-    .orderBy(sql`SUM(${vendasApiRaw.valorBruto}) DESC`);
+    .orderBy(sql`SUM(${vendasApiRaw.valorLiquido}) DESC`);
 }
 
 /** Faturamento por forma de pagamento */
@@ -698,12 +698,12 @@ export async function getFaturamentoPorPagamento(dataInicio: string, dataFim: st
   return db.select({
     formaPagamento: vendasApiRaw.formaPagamento,
     qtd: sql<number>`COUNT(*)`,
-    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
+    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
   })
     .from(vendasApiRaw)
     .where(and(...conds))
     .groupBy(vendasApiRaw.formaPagamento)
-    .orderBy(sql`SUM(${vendasApiRaw.valorBruto}) DESC`);
+    .orderBy(sql`SUM(${vendasApiRaw.valorLiquido}) DESC`);
 }
 
 export async function createVenda(data: typeof vendas.$inferInsert) {
@@ -763,12 +763,12 @@ export async function calcularComissoesDoMes(periodo: string, orgId?: number) {
     faturamentoBruto: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
     faturamentoLiquido: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     atendimentos: sql<number>`COUNT(*)`,
-    ticketMedio: sql<number>`CASE WHEN COUNT(*) > 0 THEN SUM(${vendasApiRaw.valorBruto}) / COUNT(*) ELSE 0 END`,
+    ticketMedio: sql<number>`CASE WHEN COUNT(*) > 0 THEN SUM(${vendasApiRaw.valorLiquido}) / COUNT(*) ELSE 0 END`,
   })
     .from(vendasApiRaw)
     .where(and(...conditions))
     .groupBy(vendasApiRaw.colaboradorNome, vendasApiRaw.colaboradorId)
-    .orderBy(sql`SUM(${vendasApiRaw.valorBruto}) DESC`);
+    .orderBy(sql`SUM(${vendasApiRaw.valorLiquido}) DESC`);
 }
 
 export async function upsertComissao(data: typeof comissoes.$inferInsert) {
@@ -898,11 +898,11 @@ export async function getRankingRede(filters: { dataInicio: string; dataFim: str
   // KPIs agregados por orgId
   const rows = await db.select({
     orgId: vendasApiRaw.orgId,
-    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
+    faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     atendimentos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.vendaId})`,
     clientesUnicos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.clienteId})`,
     extrasQtd: sql<number>`SUM(CASE WHEN NOT (${sql.raw(_SERVICOS_BASE_REDE)}) AND NOT (${sql.raw(_PRODUTOS_FISICOS_REDE)}) AND ${vendasApiRaw.produto} != '' THEN 1 ELSE 0 END)`,
-    extrasValor: sql<number>`COALESCE(SUM(CASE WHEN NOT (${sql.raw(_SERVICOS_BASE_REDE)}) AND NOT (${sql.raw(_PRODUTOS_FISICOS_REDE)}) AND ${vendasApiRaw.produto} != '' THEN ${vendasApiRaw.valorBruto} ELSE 0 END), 0)`,
+    extrasValor: sql<number>`COALESCE(SUM(CASE WHEN NOT (${sql.raw(_SERVICOS_BASE_REDE)}) AND NOT (${sql.raw(_PRODUTOS_FISICOS_REDE)}) AND ${vendasApiRaw.produto} != '' THEN ${vendasApiRaw.valorLiquido} ELSE 0 END), 0)`,
     servicosTotais: sql<number>`SUM(CASE WHEN NOT (${sql.raw(_PRODUTOS_FISICOS_REDE)}) AND ${vendasApiRaw.produto} != '' THEN 1 ELSE 0 END)`,
     diasTrabalhados: sql<number>`COUNT(DISTINCT LEFT(${vendasApiRaw.vendaDataText}, 10))`,
   })
@@ -1026,7 +1026,7 @@ export async function verificarMetasENotificar() {
 
   for (const meta of metasAtivas) {
     const rows = await db.select({
-      faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
+      faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
     })
       .from(vendasApiRaw)
       .where(and(
