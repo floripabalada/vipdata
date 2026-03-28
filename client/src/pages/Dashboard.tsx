@@ -186,14 +186,18 @@ export default function Dashboard() {
 
   const colabOptions = useMemo(() => {
     if (!colaboradores) return [];
+    const seen = new Set<string>();
     return colaboradores
       .filter((c: any) => {
-        const nome = c.colaboradorNome ?? "";
-        return nome !== "" && nome !== "Colaborador Caixa";
+        const nome = String(c.colaboradorNome ?? "");
+        if (nome === "" || nome === "Colaborador Caixa") return false;
+        if (seen.has(nome)) return false;
+        seen.add(nome);
+        return true;
       })
       .map((c: any) => ({
-        value: c.colaboradorNome as string,
-        label: formatColabName(c.colaboradorNome ?? ""),
+        value: String(c.colaboradorNome),
+        label: formatColabName(String(c.colaboradorNome ?? "")),
       }))
       .sort((a: any, b: any) => a.label.localeCompare(b.label));
   }, [colaboradores]);
