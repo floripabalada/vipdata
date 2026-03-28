@@ -187,6 +187,8 @@ export async function getColaboradorDesempenho(colaboradorNome: string, dataInic
     .from(vendasApiRaw)
     .where(and(
       eq(vendasApiRaw.colaboradorNome, colaboradorNome),
+      ne(vendasApiRaw.produto, ''),
+
       gte(vendasApiRaw.vendaDataTs, toDateStart(dataInicio)),
       lte(vendasApiRaw.vendaDataTs, toDateEnd(dataFim)),
     ));
@@ -208,6 +210,8 @@ export async function getRankingColaboradores(dataInicio: string, dataFim: strin
   })
     .from(vendasApiRaw)
     .where(and(
+      ne(vendasApiRaw.produto, ''),
+
       gte(vendasApiRaw.vendaDataTs, toDateStart(dataInicio)),
       lte(vendasApiRaw.vendaDataTs, toDateEnd(dataFim)),
       ne(vendasApiRaw.colaboradorNome, ""),
@@ -222,6 +226,8 @@ export async function getRankingColaboradoresCompleto(filters: { dataInicio: str
   if (!db) return [];
 
   const conditions = [
+    ne(vendasApiRaw.produto, ''),
+
     gte(vendasApiRaw.vendaDataTs, toDateStart(filters.dataInicio)),
     lte(vendasApiRaw.vendaDataTs, toDateEnd(filters.dataFim)),
     ne(vendasApiRaw.colaboradorNome, ""),
@@ -254,6 +260,8 @@ export async function getRankingColaboradoresCompleto(filters: { dataInicio: str
   })
     .from(vendasApiRaw)
     .where(and(
+      ne(vendasApiRaw.produto, ''),
+
       gte(vendasApiRaw.vendaDataTs, toDateStart(filters.dataInicio)),
       lte(vendasApiRaw.vendaDataTs, toDateEnd(filters.dataFim)),
       ne(vendasApiRaw.colaboradorNome, ""),
@@ -291,6 +299,8 @@ export async function getDiasTrabalhados(dataInicio: string, dataFim: string, or
   const db = await getDb();
   if (!db) return [];
   const conditions: any[] = [
+    ne(vendasApiRaw.produto, ''),
+
     gte(vendasApiRaw.vendaDataTs, toDateStart(dataInicio)),
     lte(vendasApiRaw.vendaDataTs, toDateEnd(dataFim)),
     ne(vendasApiRaw.colaboradorNome, ""),
@@ -319,6 +329,8 @@ export async function getServicosComStats(dataInicio: string, dataFim: string, o
   const db = await getDb();
   if (!db) return [];
   const conditions: any[] = [
+    ne(vendasApiRaw.produto, ''),
+
     gte(vendasApiRaw.vendaDataTs, toDateStart(dataInicio)),
     lte(vendasApiRaw.vendaDataTs, toDateEnd(dataFim)),
   ];
@@ -455,7 +467,7 @@ export async function getClienteStats(orgId?: number, unitId?: number) {
 export async function getClientesNovosPorMes(meses: number = 6, orgId?: number) {
   const db = await getDb();
   if (!db) return [];
-  const conditions: any[] = [gte(vendasApiRaw.vendaDataTs, sql`DATE_SUB(NOW(), INTERVAL ${meses} MONTH)`)];
+  const conditions: any[] = [gte(vendasApiRaw.vendaDataTs, sql`DATE_SUB(NOW(), INTERVAL ${meses} MONTH)`), ne(vendasApiRaw.produto, '')];
   if (orgId != null) conditions.push(eq(vendasApiRaw.orgId, orgId));
   return db.select({
     mes: sql<string>`DATE_FORMAT(${vendasApiRaw.vendaDataTs}, '%Y-%m')`,
@@ -520,6 +532,8 @@ export async function getVendas(filters: { dataInicio: string; dataFim: string; 
   const db = await getDb();
   if (!db) return [];
   const conditions = [
+    ne(vendasApiRaw.produto, ''),
+
     gte(vendasApiRaw.vendaDataTs, toDateStart(filters.dataInicio)),
     lte(vendasApiRaw.vendaDataTs, toDateEnd(filters.dataFim)),
   ];
@@ -539,6 +553,8 @@ export async function getDashboardKpisCompleto(filters: { dataInicio: string; da
   if (!db) return { faturamento: 0, faturamentoLiquido: 0, atendimentos: 0, ticketMedio: 0, clientesUnicos: 0, clientesNovos: 0, extrasQtd: 0, extrasValor: 0, servicosTotais: 0, diasTrabalhados: 0, fatPorDia: 0 };
 
   const conditions = [
+    ne(vendasApiRaw.produto, ''),
+
     gte(vendasApiRaw.vendaDataTs, toDateStart(filters.dataInicio)),
     lte(vendasApiRaw.vendaDataTs, toDateEnd(filters.dataFim)),
   ];
@@ -600,6 +616,8 @@ export async function getFaturamentoDiario(filters: { dataInicio: string; dataFi
   const db = await getDb();
   if (!db) return [];
   const conditions = [
+    ne(vendasApiRaw.produto, ''),
+
     gte(vendasApiRaw.vendaDataTs, toDateStart(filters.dataInicio)),
     lte(vendasApiRaw.vendaDataTs, toDateEnd(filters.dataFim)),
   ];
@@ -623,6 +641,8 @@ export async function getFaturamentoPorColaborador(filters: { dataInicio: string
   const db = await getDb();
   if (!db) return [];
   const conditions = [
+    ne(vendasApiRaw.produto, ''),
+
     gte(vendasApiRaw.vendaDataTs, toDateStart(filters.dataInicio)),
     lte(vendasApiRaw.vendaDataTs, toDateEnd(filters.dataFim)),
     ne(vendasApiRaw.colaboradorNome, ""),
@@ -647,7 +667,7 @@ export async function getFaturamentoPorColaborador(filters: { dataInicio: string
 export async function getFaturamentoMensal(meses: number = 12, orgId?: number) {
   const db = await getDb();
   if (!db) return [];
-  const conds: any[] = [gte(vendasApiRaw.vendaDataTs, sql`DATE_SUB(NOW(), INTERVAL ${meses} MONTH)`)];
+  const conds: any[] = [gte(vendasApiRaw.vendaDataTs, sql`DATE_SUB(NOW(), INTERVAL ${meses} MONTH)`), ne(vendasApiRaw.produto, '')];
   if (orgId) conds.push(eq(vendasApiRaw.orgId, orgId));
   // TiDB requer alias explícito no SELECT para poder referenciar no GROUP BY
   return db.select({
@@ -669,6 +689,8 @@ export async function getFaturamentoPorProduto(dataInicio: string, dataFim: stri
   const db = await getDb();
   if (!db) return [];
   const conds: any[] = [
+    ne(vendasApiRaw.produto, ''),
+
     gte(vendasApiRaw.vendaDataTs, toDateStart(dataInicio)),
     lte(vendasApiRaw.vendaDataTs, toDateEnd(dataFim)),
   ];
@@ -691,6 +713,8 @@ export async function getFaturamentoPorPagamento(dataInicio: string, dataFim: st
   const db = await getDb();
   if (!db) return [];
   const conds: any[] = [
+    ne(vendasApiRaw.produto, ''),
+
     gte(vendasApiRaw.vendaDataTs, toDateStart(dataInicio)),
     lte(vendasApiRaw.vendaDataTs, toDateEnd(dataFim)),
   ];
@@ -752,6 +776,8 @@ export async function calcularComissoesDoMes(periodo: string, orgId?: number) {
   const dataInicio = `${ano}-${mes}-01`;
   const dataFim = `${ano}-${mes}-31`;
   const conditions: any[] = [
+    ne(vendasApiRaw.produto, ''),
+
     gte(vendasApiRaw.vendaDataTs, toDateStart(dataInicio)),
     lte(vendasApiRaw.vendaDataTs, toDateEnd(dataFim)),
     ne(vendasApiRaw.colaboradorNome, ""),
@@ -908,6 +934,8 @@ export async function getRankingRede(filters: { dataInicio: string; dataFim: str
   })
     .from(vendasApiRaw)
     .where(and(
+      ne(vendasApiRaw.produto, ''),
+
       gte(vendasApiRaw.vendaDataTs, inicio),
       lte(vendasApiRaw.vendaDataTs, fim),
     ))
@@ -1031,6 +1059,8 @@ export async function verificarMetasENotificar() {
       .from(vendasApiRaw)
       .where(and(
         eq(vendasApiRaw.orgId, meta.orgId),
+        ne(vendasApiRaw.produto, ''),
+
         gte(vendasApiRaw.vendaDataTs, toDateStart(inicioMes)),
         lte(vendasApiRaw.vendaDataTs, toDateEnd(fimMes)),
       ));

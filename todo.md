@@ -245,6 +245,10 @@
 - [x] CORRIGIDO: importação histórica agora usa syncVendasChunked (blocos mensais) em vez de uma única chamada com 6 anos de dados
 - [x] Cada bloco mensal é processado individualmente com pausa de 500ms entre blocos
 
+## Faturamento — Excluir Registros com Produto Vazio
+- [x] Adicionado ne(vendasApiRaw.produto, '') em todos os 17 blocos de conditions do db.ts
+- [x] Validado: total Joinville 01/03-26/03 = R$ 68.456,45 (era R$ 71.445,45) — correcto!
+
 ## Faturamento — Usar valorLiquido em vez de valorBruto
 - [x] Substituir SUM(valorBruto) por SUM(valorLiquido) em todos os cálculos de faturamento no db.ts (30 ocorrências)
 - [x] Substituir SUM(valorBruto) por SUM(valorLiquido) no cálculo de ticket médio
