@@ -407,44 +407,71 @@ export async function getVendas(filters: { dataInicio: string; dataFim: string; 
 
 // ─── DASHBOARD ────────────────────────────────────────────────────────────
 
-export async function getDashboardKpis(filters: { dataInicio: string; dataFim: string; colaboradorNome?: string; orgId?: number; unitId?: number }) {
+// Produtos que são serviços BASE (corte, barba e acabamentos principais)
+// Tudo que não for serviço base e não for produto físico é considerado EXTRA
+const PRODUTOS_FISICOS_PATTERN = `produto LIKE '%Cera%' OR produto LIKE '%cera%' OR produto LIKE '%Shampoo%' OR produto LIKE '%shampoo%' OR produto LIKE '%Balm%' OR produto LIKE '%balm%' OR produto LIKE '%Óleo%' OR produto LIKE '%oleo%' OR produto LIKE '%OLEO%' OR produto LIKE '%Cerveja%' OR produto LIKE '%POWER FIX%' OR produto LIKE '%VIP Brasil%' OR produto LIKE '%Xtrom%'`;
+const SERVICOS_BASE_PATTERN = `produto LIKE '%Corte%' OR produto LIKE '%Barba%' OR produto LIKE '%Pezinho%' OR produto LIKE '%Sobrancelha%' OR produto LIKE '%Depilação%' OR produto LIKE '%Combo%' OR produto LIKE '%Lavação%' OR produto LIKE '%Acabamento%'`;
+
+export async function getDashboardKpisCompleto(filters: { dataInicio: string; dataFim: string; colaboradorNome?: string; orgId?: number; unitId?: number }) {
   const db = await getDb();
-  if (!db) return { faturamento: 0, faturamentoLiquido: 0, atendimentos: 0, ticketMedio: 0, clientesUnicos: 0, clientesNovos: 0 };
+  if (!db) return { faturamento: 0, faturamentoLiquido: 0, atendimentos: 0, ticketMedio: 0, clientesUnicos: 0, clientesNovos: 0, extrasQtd: 0, extrasValor: 0, servicosTotais: 0, diasTrabalhados: 0, fatPorDia: 0 };
 
   const conditions = [
     gte(vendasApiRaw.vendaDataTs, toDateStart(filters.dataInicio)),
     lte(vendasApiRaw.vendaDataTs, toDateEnd(filters.dataFim)),
   ];
   if (filters.colaboradorNome) conditions.push(eq(vendasApiRaw.colaboradorNome, filters.colaboradorNome));
+  if (filters.orgId) conditions.push(eq(vendasApiRaw.orgId, filters.orgId));
 
   const rows = await db.select({
     faturamento: sql<number>`COALESCE(SUM(${vendasApiRaw.valorBruto}), 0)`,
     faturamentoLiquido: sql<number>`COALESCE(SUM(${vendasApiRaw.valorLiquido}), 0)`,
-    atendimentos: sql<number>`COUNT(*)`,
+    // Atendimentos = vendas únicas (por vendaId)
+    atendimentos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.vendaId})`,
     clientesUnicos: sql<number>`COUNT(DISTINCT ${vendasApiRaw.clienteId})`,
+    // Extras = serviços que não são base nem produtos físicos
+    extrasQtd: sql<number>`SUM(CASE WHEN NOT (${sql.raw(SERVICOS_BASE_PATTERN)}) AND NOT (${sql.raw(PRODUTOS_FISICOS_PATTERN)}) AND ${vendasApiRaw.produto} != '' THEN 1 ELSE 0 END)`,
+    extrasValor: sql<number>`COALESCE(SUM(CASE WHEN NOT (${sql.raw(SERVICOS_BASE_PATTERN)}) AND NOT (${sql.raw(PRODUTOS_FISICOS_PATTERN)}) AND ${vendasApiRaw.produto} != '' THEN ${vendasApiRaw.valorBruto} ELSE 0 END), 0)`,
+    // Serviços totais = todos os registros com produto (base + extras, exceto produtos físicos)
+    servicosTotais: sql<number>`SUM(CASE WHEN NOT (${sql.raw(PRODUTOS_FISICOS_PATTERN)}) AND ${vendasApiRaw.produto} != '' THEN 1 ELSE 0 END)`,
+    // Dias trabalhados = dias distintos com faturamento
+    diasTrabalhados: sql<number>`COUNT(DISTINCT LEFT(${vendasApiRaw.vendaDataText}, 10))`,
   }).from(vendasApiRaw).where(and(...conditions));
 
-  const r = rows[0] ?? { faturamento: 0, faturamentoLiquido: 0, atendimentos: 0, clientesUnicos: 0 };
-  const fat = Number(r.faturamento);
-  const atend = Number(r.atendimentos);
+  const r = rows[0] ?? {};
+  const fat = Number(r.faturamento ?? 0);
+  const atend = Number(r.atendimentos ?? 0);
+  const dias = Number(r.diasTrabalhados ?? 0);
 
   // Clientes novos no período = clientes cuja primeira venda está no período
+  const novosConditions: any[] = [
+    gte(dimensaoClientes.primeiraVenda, toDateStart(filters.dataInicio)),
+    lte(dimensaoClientes.primeiraVenda, toDateEnd(filters.dataFim)),
+  ];
+  if (filters.orgId) novosConditions.push(eq(dimensaoClientes.orgId, filters.orgId));
   const novosRows = await db.select({ cnt: sql<number>`COUNT(*)` })
     .from(dimensaoClientes)
-    .where(and(
-      gte(dimensaoClientes.primeiraVenda, toDateStart(filters.dataInicio)),
-      lte(dimensaoClientes.primeiraVenda, toDateEnd(filters.dataFim)),
-    ));
+    .where(and(...novosConditions));
   const clientesNovos = Number(novosRows[0]?.cnt ?? 0);
 
   return {
     faturamento: fat,
-    faturamentoLiquido: Number(r.faturamentoLiquido),
+    faturamentoLiquido: Number(r.faturamentoLiquido ?? 0),
     atendimentos: atend,
     ticketMedio: atend > 0 ? fat / atend : 0,
-    clientesUnicos: Number(r.clientesUnicos),
+    clientesUnicos: Number(r.clientesUnicos ?? 0),
     clientesNovos,
+    extrasQtd: Number(r.extrasQtd ?? 0),
+    extrasValor: Number(r.extrasValor ?? 0),
+    servicosTotais: Number(r.servicosTotais ?? 0),
+    diasTrabalhados: dias,
+    fatPorDia: dias > 0 ? fat / dias : 0,
   };
+}
+
+/** @deprecated Use getDashboardKpisCompleto */
+export async function getDashboardKpis(filters: { dataInicio: string; dataFim: string; colaboradorNome?: string; orgId?: number; unitId?: number }) {
+  return getDashboardKpisCompleto(filters);
 }
 
 export async function getFaturamentoDiario(filters: { dataInicio: string; dataFim: string; colaboradorNome?: string; orgId?: number; unitId?: number }) {

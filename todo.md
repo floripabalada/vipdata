@@ -110,3 +110,10 @@
 
 ## Correcção definitiva DATE_ADD no TiDB
 - [x] Substituir DATE_ADD por LEFT(vendaDataText,10) para dia e CONCAT(SUBSTRING) para mês — compatível com TiDB
+
+## Dashboard com 10 KPIs do sistema original
+- [x] Analisar campos da tabela vendas_api_raw para identificar "extras" vs serviços normais
+- [x] Criar função getDashboardKpisCompleto no db.ts com todos os 10 indicadores
+- [x] Adicionar endpoint tRPC dashboard.kpis actualizado com getDashboardKpisCompleto
+- [x] Redesenhar Dashboard.tsx com 10 cards KPI (2 linhas de 5) no estilo do original
+- [ ] Implementar comparativos SPLY/MOM nos cards (dados históricos insuficientes por ora)

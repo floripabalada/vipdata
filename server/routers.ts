@@ -11,7 +11,7 @@ import {
   getRankingColaboradores, getDiasTrabalhados, getColaboradorDesempenho,
   getServicos, getServicosComStats, createServico, updateServico, deleteServico,
   getClientes, getClienteStats, getClientesNovosPorMes, getRetencaoMensal, createCliente, updateCliente,
-  getVendas, getDashboardKpis, getFaturamentoDiario, getFaturamentoPorColaborador,
+  getVendas, getDashboardKpis, getDashboardKpisCompleto, getFaturamentoDiario, getFaturamentoPorColaborador,
   getFaturamentoMensal, getFaturamentoPorProduto, getFaturamentoPorPagamento, createVenda,
   getRegrasComissao, createRegraComissao, updateRegraComissao,
   getComissoes, upsertComissao, calcularComissoesDoMes,
@@ -181,7 +181,7 @@ export const appRouter = router({
   dashboard: router({
     kpis: protectedProcedure
       .input(z.object({ dataInicio: z.string(), dataFim: z.string(), colaboradorNome: z.string().optional(), orgId: z.number().optional(), unitId: z.number().optional() }))
-      .query(({ input }) => getDashboardKpis(input)),
+      .query(({ input }) => getDashboardKpisCompleto(input)),
     diario: protectedProcedure
       .input(z.object({ dataInicio: z.string(), dataFim: z.string(), colaboradorNome: z.string().optional(), orgId: z.number().optional(), unitId: z.number().optional() }))
       .query(({ input }) => getFaturamentoDiario(input)),

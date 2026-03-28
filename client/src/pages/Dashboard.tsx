@@ -1,17 +1,20 @@
 import { useState, useMemo } from "react";
 import { trpc } from "@/lib/trpc";
 import { useUnit } from "@/contexts/UnitContext";
-import { KpiCard } from "@/components/KpiCard";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
-  AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend
+  AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from "recharts";
-import { LayoutDashboard, DollarSign, Users, TrendingUp, Scissors, Calendar } from "lucide-react";
+import {
+  LayoutDashboard, DollarSign, Users, TrendingUp, Scissors, Calendar,
+  UserPlus, Gift, Briefcase, ArrowUpRight
+} from "lucide-react";
 import { format, subDays, startOfMonth, endOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { useLocation } from "wouter";
 
 const PERIODS = [
   { label: "Hoje", value: "today" },
@@ -33,6 +36,10 @@ function getPeriodDates(period: string) {
 }
 
 function formatCurrency(v: number) {
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
+}
+
+function formatCurrencyShort(v: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(v);
 }
 
@@ -43,18 +50,50 @@ const CustomTooltip = ({ active, payload, label }: any) => {
       <p className="text-muted-foreground mb-1">{label}</p>
       {payload.map((p: any) => (
         <p key={p.name} style={{ color: p.color }} className="font-medium">
-          {p.name}: {p.name === "Faturamento" ? formatCurrency(p.value) : p.value}
+          {p.name}: {p.name === "Faturamento" ? formatCurrencyShort(p.value) : p.value}
         </p>
       ))}
     </div>
   );
 };
 
+// ─── KPI Card Component ────────────────────────────────────────────────────
+interface KpiCardProps {
+  title: string;
+  value: string;
+  icon: React.ReactNode;
+  iconColor: string;
+  subtitle?: string;
+  loading?: boolean;
+  onClick?: () => void;
+}
+
+function KpiCard({ title, value, icon, iconColor, subtitle, loading, onClick }: KpiCardProps) {
+  return (
+    <div
+      className={`bg-card border border-border rounded-xl p-4 flex flex-col gap-2 ${onClick ? "cursor-pointer hover:border-primary/50 transition-colors" : ""}`}
+      onClick={onClick}
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">{title}</span>
+        <span className={`${iconColor}`}>{icon}</span>
+      </div>
+      {loading ? (
+        <div className="h-8 w-24 bg-muted/30 rounded animate-pulse" />
+      ) : (
+        <span className="text-2xl font-bold text-foreground leading-tight">{value}</span>
+      )}
+      {subtitle && <span className="text-[10px] text-muted-foreground">{subtitle}</span>}
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const [period, setPeriod] = useState("30d");
   const dates = useMemo(() => getPeriodDates(period), [period]);
   const { activeOrgId } = useUnit();
   const orgFilter = activeOrgId ? { orgId: activeOrgId } : {};
+  const [, navigate] = useLocation();
 
   const { data: kpis, isLoading: loadingKpis } = trpc.dashboard.kpis.useQuery({
     dataInicio: dates.inicio,
@@ -79,7 +118,6 @@ export default function Dashboard() {
   const chartData = useMemo(() => {
     if (!diario) return [];
     return diario.map((d: any) => {
-      // d.dia pode ser DD/MM/YYYY (formato BR) ou YYYY-MM-DD
       const raw: string = d.dia ?? "";
       const isoDate = raw.includes("/")
         ? `${raw.slice(6, 10)}-${raw.slice(3, 5)}-${raw.slice(0, 2)}`
@@ -101,6 +139,10 @@ export default function Dashboard() {
     }));
   }, [porColaborador]);
 
+  const handleDrillFaturamento = () => {
+    navigate(`/faturamento?inicio=${dates.inicio}&fim=${dates.fim}`);
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -121,33 +163,108 @@ export default function Dashboard() {
         }
       />
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiCard
-          title="Faturamento"
-          value={kpis ? formatCurrency(Number(kpis.faturamento)) : "—"}
-          icon={<DollarSign className="h-4 w-4" />}
-          variant="gold"
-          loading={loadingKpis}
-        />
+      {/* Linha 1: 5 KPIs principais */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div className="flex flex-col gap-2">
+          <KpiCard
+            title="Faturamento"
+            value={kpis ? formatCurrency(Number(kpis.faturamento)) : "—"}
+            icon={<DollarSign className="h-4 w-4" />}
+            iconColor="text-green-500"
+            subtitle="Total do período"
+            loading={loadingKpis}
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-full text-xs h-7 bg-transparent"
+            onClick={handleDrillFaturamento}
+          >
+            Detalhar <ArrowUpRight className="h-3 w-3 ml-1" />
+          </Button>
+        </div>
+
         <KpiCard
           title="Atendimentos"
           value={kpis ? Number(kpis.atendimentos).toLocaleString("pt-BR") : "—"}
           icon={<Scissors className="h-4 w-4" />}
-          variant="info"
+          iconColor="text-blue-500"
+          subtitle="Vendas únicas"
           loading={loadingKpis}
         />
+
         <KpiCard
           title="Ticket Médio"
           value={kpis ? formatCurrency(Number(kpis.ticketMedio)) : "—"}
           icon={<TrendingUp className="h-4 w-4" />}
-          variant="success"
+          iconColor="text-purple-500"
+          subtitle="Fat. / Atendimentos"
           loading={loadingKpis}
         />
+
         <KpiCard
-          title="Clientes Únicos"
+          title="Clientes"
           value={kpis ? Number(kpis.clientesUnicos).toLocaleString("pt-BR") : "—"}
           icon={<Users className="h-4 w-4" />}
+          iconColor="text-orange-500"
+          subtitle="Clientes únicos"
+          loading={loadingKpis}
+        />
+
+        <KpiCard
+          title="Clientes Novos"
+          value={kpis ? Number(kpis.clientesNovos).toLocaleString("pt-BR") : "—"}
+          icon={<UserPlus className="h-4 w-4" />}
+          iconColor="text-cyan-500"
+          subtitle="Primeira visita"
+          loading={loadingKpis}
+        />
+      </div>
+
+      {/* Linha 2: 5 KPIs operacionais */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <KpiCard
+          title="Extras (Qtd)"
+          value={kpis ? Number(kpis.extrasQtd).toLocaleString("pt-BR") : "—"}
+          icon={<Gift className="h-4 w-4" />}
+          iconColor="text-pink-500"
+          subtitle="Serviços adicionais"
+          loading={loadingKpis}
+        />
+
+        <KpiCard
+          title="Extras (R$)"
+          value={kpis ? formatCurrency(Number(kpis.extrasValor)) : "—"}
+          icon={<Briefcase className="h-4 w-4" />}
+          iconColor="text-amber-500"
+          subtitle="Valor dos extras"
+          loading={loadingKpis}
+        />
+
+        <KpiCard
+          title="Serviços Totais"
+          value={kpis ? Number(kpis.servicosTotais).toLocaleString("pt-BR") : "—"}
+          icon={<Scissors className="h-4 w-4" />}
+          iconColor="text-indigo-500"
+          subtitle="Cortes + barba + extras"
+          loading={loadingKpis}
+        />
+
+        <KpiCard
+          title="Dias Trabalhados"
+          value={kpis ? Number(kpis.diasTrabalhados).toLocaleString("pt-BR") : "—"}
+          icon={<Calendar className="h-4 w-4" />}
+          iconColor="text-emerald-500"
+          subtitle="Dias com movimento"
+          loading={loadingKpis}
+        />
+
+        <KpiCard
+          title="Fat./Dia Trabalhado"
+          value={kpis ? formatCurrency(Number(kpis.fatPorDia)) : "—"}
+          icon={<TrendingUp className="h-4 w-4" />}
+          iconColor="text-primary"
+          subtitle="Média por dia de trabalho"
           loading={loadingKpis}
         />
       </div>
