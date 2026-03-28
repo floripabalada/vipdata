@@ -225,6 +225,15 @@
 - [x] Rota /raio-x-clientes e item de menu abaixo de Clientes
 - [x] Teste vitest clientes.raioX UNAUTHORIZED (29 testes passando)
 
+## Ranking de Rede — Mascaramento de Dados por Unidade
+- [x] Quando logado numa unidade específica: mascarar faturamento, fat./dia, atendimentos, clientes e serviços das outras unidades
+- [x] Mostrar apenas nome e posição no ranking para as outras unidades (ticket médio visível para todos)
+- [x] KPIs do topo: mostrar apenas dados da unidade própria (excepto ticket médio da rede)
+- [x] Gráfico de barras: barras das outras unidades quase invisíveis; tooltip mostra "Dado restrito"
+- [x] Aviso visual (banner amarelo) a explicar o modo restrito
+- [x] Linha da unidade própria destacada com borda verde e badge "Sua unidade"
+- [x] Quando "todas as unidades" seleccionado: comportamento actual mantido
+
 ## Metas — Filtro por Unidade
 - [x] Gestor vê e cria metas apenas para a sua unidade activa
 - [x] Admin vê e gere metas de todas as unidades
