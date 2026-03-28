@@ -141,3 +141,8 @@
 ## Logótipo Oficial Barbearia VIP
 - [x] Upload do logo para CDN e substituição do ícone de tesoura na sidebar e tela de login
 - [x] Actualizar favicon com o logo oficial
+
+## Inserção das 31 Unidades da Rede
+- [x] Corrigir unidadeId de Joinville para 29 no banco (já estava correcto)
+- [x] Inserir as 30 novas unidades da rede Barbearia VIP
+- [x] Verificar que o selector de unidade mostra todas as unidades correctamente

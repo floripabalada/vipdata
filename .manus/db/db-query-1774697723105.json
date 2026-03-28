@@ -1,0 +1,109 @@
+{
+  "query": "SELECT COUNT(*) as total FROM orgs; SELECT id, nome, apiUnidadeId, status FROM orgs ORDER BY CAST(apiUnidadeId AS UNSIGNED);",
+  "command": "mysql --batch --raw --column-names --default-character-set=utf8mb4 --host gateway02.us-east-1.prod.aws.tidbcloud.com --port 4000 --user 4T7G3uAA8hnJwsB.9988144ed606 --database hFaf7LL37vSb7CmCUYsUy8 --execute SELECT COUNT(*) as total FROM orgs; SELECT id, nome, apiUnidadeId, status FROM orgs ORDER BY CAST(apiUnidadeId AS UNSIGNED);",
+  "rows": [
+    {
+      "total": "31"
+    },
+    {
+      "total": "id\tnome\tapiUnidadeId\tstatus"
+    },
+    {
+      "total": "30001\tFlorianópolis - Santa Mônica\t1\tactive"
+    },
+    {
+      "total": "30002\tBalneário Camboriú - Centro\t5\tactive"
+    },
+    {
+      "total": "30003\tCuritiba - Mercês\t10\tactive"
+    },
+    {
+      "total": "30004\tItapema - Meia Praia\t13\tactive"
+    },
+    {
+      "total": "30005\tViçosa - Centro\t14\tactive"
+    },
+    {
+      "total": "30006\tFlorianópolis - Ingleses\t18\tactive"
+    },
+    {
+      "total": "30007\tUbá - Centro\t19\tactive"
+    },
+    {
+      "total": "30008\tItajaí - Centro\t20\tactive"
+    },
+    {
+      "total": "30009\tImbituba - Centro\t21\tactive"
+    },
+    {
+      "total": "30010\tPalhoça - Pedra Branca\t22\tactive"
+    },
+    {
+      "total": "30011\tCriciúma - Michel\t24\tactive"
+    },
+    {
+      "total": "30012\tFlorianópolis - Jurerê\t25\tactive"
+    },
+    {
+      "total": "30013\tFlorianópolis - Rio Tavares\t26\tactive"
+    },
+    {
+      "total": "30014\tBarbacena - Centro\t27\tactive"
+    },
+    {
+      "total": "1\tJoinville\t29\tactive"
+    },
+    {
+      "total": "30015\tFlorianópolis - Coqueiros\t32\tactive"
+    },
+    {
+      "total": "30016\tFlorianópolis - Beiramar Shopping\t38\tactive"
+    },
+    {
+      "total": "30017\tCuritiba - Água Verde\t39\tactive"
+    },
+    {
+      "total": "30018\tPonte Nova - Guarapiranga\t43\tactive"
+    },
+    {
+      "total": "30019\tFlorianópolis - Centro\t45\tactive"
+    },
+    {
+      "total": "30020\tLages - Centro\t46\tactive"
+    },
+    {
+      "total": "30021\tBalneário Camboriú - Avenida Brasil\t47\tactive"
+    },
+    {
+      "total": "30022\tSão José - Shopping Itaguaçu\t48\tactive"
+    },
+    {
+      "total": "30023\tRio de Janeiro - Barra da Tijuca\t49\tactive"
+    },
+    {
+      "total": "30024\tCataguases - Vila Domingos Lopes\t50\tactive"
+    },
+    {
+      "total": "30025\tMarília - Jardim Maria Izabel\t51\tactive"
+    },
+    {
+      "total": "30026\tVolta Redonda - Shopping Park Sul\t52\tactive"
+    },
+    {
+      "total": "30027\tVisconde do Rio Branco - Centro\t54\tactive"
+    },
+    {
+      "total": "30028\tConselheiro Lafaiete - Centro\t55\tactive"
+    },
+    {
+      "total": "30029\tJuiz de Fora - São Mateus\t57\tactive"
+    },
+    {
+      "total": "30030\tChapecó - Centro\t58\tactive"
+    }
+  ],
+  "messages": [],
+  "stdout": "total\n31\nid\tnome\tapiUnidadeId\tstatus\n30001\tFlorianópolis - Santa Mônica\t1\tactive\n30002\tBalneário Camboriú - Centro\t5\tactive\n30003\tCuritiba - Mercês\t10\tactive\n30004\tItapema - Meia Praia\t13\tactive\n30005\tViçosa - Centro\t14\tactive\n30006\tFlorianópolis - Ingleses\t18\tactive\n30007\tUbá - Centro\t19\tactive\n30008\tItajaí - Centro\t20\tactive\n30009\tImbituba - Centro\t21\tactive\n30010\tPalhoça - Pedra Branca\t22\tactive\n30011\tCriciúma - Michel\t24\tactive\n30012\tFlorianópolis - Jurerê\t25\tactive\n30013\tFlorianópolis - Rio Tavares\t26\tactive\n30014\tBarbacena - Centro\t27\tactive\n1\tJoinville\t29\tactive\n30015\tFlorianópolis - Coqueiros\t32\tactive\n30016\tFlorianópolis - Beiramar Shopping\t38\tactive\n30017\tCuritiba - Água Verde\t39\tactive\n30018\tPonte Nova - Guarapiranga\t43\tactive\n30019\tFlorianópolis - Centro\t45\tactive\n30020\tLages - Centro\t46\tactive\n30021\tBalneário Camboriú - Avenida Brasil\t47\tactive\n30022\tSão José - Shopping Itaguaçu\t48\tactive\n30023\tRio de Janeiro - Barra da Tijuca\t49\tactive\n30024\tCataguases - Vila Domingos Lopes\t50\tactive\n30025\tMarília - Jardim Maria Izabel\t51\tactive\n30026\tVolta Redonda - Shopping Park Sul\t52\tactive\n30027\tVisconde do Rio Branco - Centro\t54\tactive\n30028\tConselheiro Lafaiete - Centro\t55\tactive\n30029\tJuiz de Fora - São Mateus\t57\tactive\n30030\tChapecó - Centro\t58\tactive\n",
+  "stderr": "",
+  "execution_time_ms": 58
+}
