@@ -546,7 +546,9 @@ export async function getVendas(filters: { dataInicio: string; dataFim: string; 
 // Produtos que são serviços BASE (corte, barba e acabamentos principais)
 // Tudo que não for serviço base e não for produto físico é considerado EXTRA
 const PRODUTOS_FISICOS_PATTERN = `produto LIKE '%Cera%' OR produto LIKE '%cera%' OR produto LIKE '%Shampoo%' OR produto LIKE '%shampoo%' OR produto LIKE '%Balm%' OR produto LIKE '%balm%' OR produto LIKE '%Óleo%' OR produto LIKE '%oleo%' OR produto LIKE '%OLEO%' OR produto LIKE '%Cerveja%' OR produto LIKE '%POWER FIX%' OR produto LIKE '%VIP Brasil%' OR produto LIKE '%Xtrom%'`;
-const SERVICOS_BASE_PATTERN = `produto LIKE '%Corte%' OR produto LIKE '%Barba%' OR produto LIKE '%Pezinho%' OR produto LIKE '%Sobrancelha%' OR produto LIKE '%Depilação%' OR produto LIKE '%Combo%' OR produto LIKE '%Lavação%' OR produto LIKE '%Acabamento%'`;
+// Serviços base: apenas os serviços principais que NÃO são contados como extras
+// (alinhado com o sistema externo: Corte, Barba, Combo, Camuflagem)
+const SERVICOS_BASE_PATTERN = `produto LIKE '%Corte%' OR produto LIKE '%Barba%' OR produto LIKE '%Combo%' OR produto LIKE '%Camuflagem%' OR produto LIKE '%Lavação%'`;
 
 export async function getDashboardKpisCompleto(filters: { dataInicio: string; dataFim: string; colaboradorNome?: string; orgId?: number; unitId?: number }) {
   const db = await getDb();
@@ -912,7 +914,7 @@ export async function getAuditLog(filters: { orgId?: number; limit?: number }) {
 
 // ─── RANKING DE REDE ──────────────────────────────────────────────────────
 const _PRODUTOS_FISICOS_REDE = `produto LIKE '%Cera%' OR produto LIKE '%cera%' OR produto LIKE '%Shampoo%' OR produto LIKE '%shampoo%' OR produto LIKE '%Balm%' OR produto LIKE '%balm%' OR produto LIKE '%Óleo%' OR produto LIKE '%oleo%' OR produto LIKE '%OLEO%' OR produto LIKE '%Cerveja%' OR produto LIKE '%POWER FIX%' OR produto LIKE '%VIP Brasil%' OR produto LIKE '%Xtrom%'`;
-const _SERVICOS_BASE_REDE = `produto LIKE '%Corte%' OR produto LIKE '%Barba%' OR produto LIKE '%Pezinho%' OR produto LIKE '%Sobrancelha%' OR produto LIKE '%Depilação%' OR produto LIKE '%Combo%' OR produto LIKE '%Lavação%' OR produto LIKE '%Acabamento%'`;
+const _SERVICOS_BASE_REDE = `produto LIKE '%Corte%' OR produto LIKE '%Barba%' OR produto LIKE '%Combo%' OR produto LIKE '%Camuflagem%' OR produto LIKE '%Lavação%'`;
 
 export async function getRankingRede(filters: { dataInicio: string; dataFim: string }) {
   const db = await getDb();

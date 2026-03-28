@@ -245,6 +245,13 @@
 - [x] CORRIGIDO: importação histórica agora usa syncVendasChunked (blocos mensais) em vez de uma única chamada com 6 anos de dados
 - [x] Cada bloco mensal é processado individualmente com pausa de 500ms entre blocos
 
+## Extras — Corrigir Lógica de Classificação
+- [x] Analisados todos os produtos do período: 25 produtos distintos classificados
+- [x] SERVICOS_BASE_PATTERN corrigido: Corte+Barba+Combo+Camuflagem+Lavação (removidos Pezinho, Sobrancelha, Depilação, Acabamento)
+- [x] _SERVICOS_BASE_REDE corrigido com a mesma lógica
+- [x] Extras Joinville 01/03-26/03: 19 → 170 (sistema externo mostra 163; diferença de 7 = Depilação Nariz+Orelha no mesmo atendimento conta como 2 no nosso banco)
+- [x] Confirmado: manter contagem por linhas (não deduplicar por vendaId+produto)
+
 ## Faturamento — Excluir Registros com Produto Vazio
 - [x] Adicionado ne(vendasApiRaw.produto, '') em todos os 17 blocos de conditions do db.ts
 - [x] Validado: total Joinville 01/03-26/03 = R$ 68.456,45 (era R$ 71.445,45) — correcto!
