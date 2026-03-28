@@ -37,15 +37,16 @@ let jobTimer: ReturnType<typeof setTimeout> | null = null;
 
 /**
  * Alcance para sincronização diária automática:
- * Busca os últimos 13 meses (12 meses completos + mês corrente)
- * para garantir que o comparativo de 6 meses e os dados históricos ficam sempre actualizados.
+ * Busca os últimos 2 dias (ontem + hoje)
+ * Usado na sincronização automática diária às 08:00 BRT e na sincronização manual por unidade
+ * Para importar histórico completo, usar syncVendasChunked com getFullHistoryRange()
  */
 function getDateRange(): { inicio: string; fim: string } {
   const now = new Date();
   const fim = now.toISOString().slice(0, 10);
   const start = new Date(now);
-  // 13 meses atrás = 395 dias (cobre 12 meses completos + margem)
-  start.setDate(start.getDate() - 395);
+  // Apenas os últimos 2 dias (ontem + hoje) para não sobrecarregar a API
+  start.setDate(start.getDate() - 2);
   const inicio = start.toISOString().slice(0, 10);
   return { inicio, fim };
 }

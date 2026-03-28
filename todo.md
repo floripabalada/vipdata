@@ -255,6 +255,9 @@
 - [x] Histórico de Joinville importado desde 2018 (máximo disponível na API)
 - [ ] Pendente: integrar endpoint de cadastro de clientes quando disponível
 
+## Sincronização — Alcance Auto-Sync para 2 Dias
+- [x] Alterado getDateRange: retorna apenas os últimos 2 dias (era 395 dias / 13 meses)
+
 ## Sincronização — Indicador de Estado Preso em 'Em Execução'
 - [x] Causa: syncOneUnitByIdFull e syncOneUnitById não geriam isJobRunning
 - [x] Corrigido: ambas as funções agora definem isJobRunning=true no início e false no finally
