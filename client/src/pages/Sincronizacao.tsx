@@ -99,6 +99,14 @@ export default function Sincronizacao() {
     onError: (err) => toast.error(`Erro: ${err.message}`),
   });
 
+  const triggerOrgMutation = trpc.sync.triggerOrgSync.useMutation({
+    onSuccess: () => {
+      toast.success(`Sincronização de ${activeOrg?.nome ?? "unidade"} iniciada! (últimos 13 meses)`);
+      setTimeout(() => autoSyncQuery.refetch(), 1000);
+    },
+    onError: (err) => toast.error(`Erro: ${err.message}`),
+  });
+
   const triggerAllMutation = trpc.sync.triggerAllSync.useMutation({
     onSuccess: () => {
       toast.success("Sincronização de todas as unidades iniciada! (últimos 13 meses)");
@@ -109,7 +117,15 @@ export default function Sincronizacao() {
 
   const triggerFullHistoryMutation = trpc.sync.triggerFullHistorySync.useMutation({
     onSuccess: () => {
-      toast.success("Sincronização histórica completa iniciada! Pode demorar vários minutos.", { duration: 8000 });
+      toast.success("Sincronização histórica completa de todas as unidades iniciada! Pode demorar vários minutos.", { duration: 8000 });
+      setTimeout(() => autoSyncQuery.refetch(), 1000);
+    },
+    onError: (err) => toast.error(`Erro: ${err.message}`),
+  });
+
+  const triggerFullHistoryOrgMutation = trpc.sync.triggerFullHistoryOrgSync.useMutation({
+    onSuccess: () => {
+      toast.success(`Sincronização histórica completa de ${activeOrg?.nome ?? "unidade"} iniciada! Pode demorar vários minutos.`, { duration: 8000 });
       setTimeout(() => autoSyncQuery.refetch(), 1000);
     },
     onError: (err) => toast.error(`Erro: ${err.message}`),
@@ -158,22 +174,38 @@ export default function Sincronizacao() {
           </Button>
           <Button
             size="sm"
-            onClick={() => triggerAllMutation.mutate()}
-            disabled={triggerAllMutation.isPending || triggerFullHistoryMutation.isPending || autoSync?.isRunning}
+            onClick={() => {
+              if (activeOrgId) {
+                // Unidade específica seleccionada: sincronizar apenas ela
+                triggerOrgMutation.mutate({ orgId: activeOrgId });
+              } else {
+                // Todas as unidades
+                triggerAllMutation.mutate();
+              }
+            }}
+            disabled={triggerOrgMutation.isPending || triggerAllMutation.isPending || triggerFullHistoryMutation.isPending || triggerFullHistoryOrgMutation.isPending || autoSync?.isRunning}
             className="bg-primary text-primary-foreground hover:opacity-90"
           >
             <Zap className="h-4 w-4 mr-2" />
-            {autoSync?.isRunning ? "A sincronizar..." : "Sincronizar Tudo (13 meses)"}
+            {autoSync?.isRunning ? "A sincronizar..." : activeOrgId ? `Sincronizar ${activeOrg?.nome ?? "Unidade"} (13 meses)` : "Sincronizar Tudo (13 meses)"}
           </Button>
           <Button
             size="sm"
             variant="outline"
-            onClick={() => triggerFullHistoryMutation.mutate()}
-            disabled={triggerAllMutation.isPending || triggerFullHistoryMutation.isPending || autoSync?.isRunning}
-            title="Busca todos os dados desde 2020-01-01 — pode demorar vários minutos"
+            onClick={() => {
+              if (activeOrgId) {
+                // Unidade específica: importar histórico apenas dela
+                triggerFullHistoryOrgMutation.mutate({ orgId: activeOrgId });
+              } else {
+                // Todas as unidades
+                triggerFullHistoryMutation.mutate();
+              }
+            }}
+            disabled={triggerOrgMutation.isPending || triggerAllMutation.isPending || triggerFullHistoryMutation.isPending || triggerFullHistoryOrgMutation.isPending || autoSync?.isRunning}
+            title={activeOrgId ? `Importa todo o histórico de ${activeOrg?.nome ?? "unidade seleccionada"} desde 2014` : "Busca todos os dados de todas as unidades desde 2014 — pode demorar vários minutos"}
           >
             <Database className="h-4 w-4 mr-2" />
-            {triggerFullHistoryMutation.isPending ? "A importar histórico..." : "Importar Histórico Completo"}
+            {(triggerFullHistoryMutation.isPending || triggerFullHistoryOrgMutation.isPending) ? "A importar histórico..." : activeOrgId ? `Histórico Completo — ${activeOrg?.nome ?? "Unidade"}` : "Importar Histórico Completo (Todas)"}
           </Button>
         </div>
       </div>
