@@ -65,6 +65,10 @@ function getFullHistoryRange(): { inicio: string; fim: string } {
 
 // Sincroniza uma unidade pelo seu orgId (para uso externo via router) — alcance diário (13 meses)
 export async function syncOneUnitById(orgId: number): Promise<void> {
+  if (isJobRunning) {
+    console.log("[autoSync] Job já em execução, a ignorar.");
+    return;
+  }
   const db = await getDb();
   if (!db) throw new Error("Base de dados não disponível");
   const [org] = await db
@@ -81,7 +85,13 @@ export async function syncOneUnitById(orgId: number): Promise<void> {
       insertedCount: 0, fetchedCount: 0, durationMs: null,
     });
   }
-  await syncOneUnit(org);
+  isJobRunning = true;
+  lastJobStartedAt = new Date();
+  try {
+    await syncOneUnit(org);
+  } finally {
+    isJobRunning = false;
+  }
 }
 
 async function syncOneUnit(org: {
@@ -142,6 +152,10 @@ async function syncOneUnit(org: {
 
 // Sincroniza uma unidade com alcance histórico completo (desde 2014-01-01)
 export async function syncOneUnitByIdFull(orgId: number): Promise<void> {
+  if (isJobRunning) {
+    console.log("[autoSync] Job já em execução, a ignorar.");
+    return;
+  }
   const db = await getDb();
   if (!db) throw new Error("Base de dados não disponível");
   const [org] = await db
@@ -157,6 +171,8 @@ export async function syncOneUnitByIdFull(orgId: number): Promise<void> {
       insertedCount: 0, fetchedCount: 0, durationMs: null,
     });
   }
+  isJobRunning = true;
+  lastJobStartedAt = new Date();
   const { inicio, fim } = getFullHistoryRange();
   const status = syncStatusMap.get(org.id)!;
   status.status = "running";
@@ -186,10 +202,11 @@ export async function syncOneUnitByIdFull(orgId: number): Promise<void> {
     status.lastError = err instanceof Error ? err.message : String(err);
     console.error(`[autoSync] Erro histórico na unidade ${org.nome} (id=${org.id}):`, err);
     throw err;
+  } finally {
+    isJobRunning = false;
   }
 }
-
-// Sincroniza TODAS as unidades com alcance histórico completo (desde 2014-01-01)
+// Sincroniza TODAS as unidades com alcance histórico completo (desde 2014-01-01))
 export async function runFullHistorySync(): Promise<void> {
   if (isJobRunning) {
     console.log("[autoSync] Job já em execução, a ignorar.");

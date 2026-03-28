@@ -250,10 +250,15 @@
 - [x] Recalcular primeiraVenda via SQL já implementado (executado após importação)
 
 ## Clientes Novos — Corrigir Lógica
-- [ ] Investigar por que sistema mostra 8566 novos clientes vs 44 correcto (Joinville 01/03-26/03)
-- [ ] Corrigir definição de "cliente novo": apenas clientes cuja PRIMEIRA visita ALGUMA VEZ foi no período
-- [ ] Aplicar lógica corrigida em todo o sistema (Dashboard, Raio X, Ranking, etc.)
-- [ ] Validar que Joinville 01/03-26/03 passa de 8566 para ~44
+- [x] Investigado: API não retorna data de cadastro; sistema externo conta novos cadastros
+- [x] Corrigida primeiraVenda: calculada do histórico completo em vez do período sincronizado
+- [x] Histórico de Joinville importado desde 2018 (máximo disponível na API)
+- [ ] Pendente: integrar endpoint de cadastro de clientes quando disponível
+
+## Sincronização — Indicador de Estado Preso em 'Em Execução'
+- [x] Causa: syncOneUnitByIdFull e syncOneUnitById não geriam isJobRunning
+- [x] Corrigido: ambas as funções agora definem isJobRunning=true no início e false no finally
+- [x] Corrigido: syncOneUnitById agora verifica isJobRunning antes de iniciar (evita jobs paralelos)
 
 ## Date Picker Visual
 - [x] Criado componente DateRangePicker reutilizável com calendário popup (shadcn/ui Calendar + Popover)
