@@ -107,3 +107,6 @@
 
 ## Correcção CONVERT_TZ incompatível com TiDB
 - [x] Substituir CONVERT_TZ() por DATE_ADD(col, INTERVAL -3 HOUR) compatível com TiDB em todas as queries do db.ts
+
+## Correcção definitiva DATE_ADD no TiDB
+- [x] Substituir DATE_ADD por LEFT(vendaDataText,10) para dia e CONCAT(SUBSTRING) para mês — compatível com TiDB
