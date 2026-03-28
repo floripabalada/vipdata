@@ -5,12 +5,13 @@ import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
 } from "recharts";
 import {
   LayoutDashboard, DollarSign, Users, TrendingUp, Scissors, Calendar,
-  UserPlus, Gift, Briefcase, ArrowUpRight
+  UserPlus, Gift, Briefcase, ArrowUpRight, User
 } from "lucide-react";
 import { format, subDays, startOfMonth, endOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -41,6 +42,18 @@ function formatCurrency(v: number) {
 
 function formatCurrencyShort(v: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(v);
+}
+
+/** Formata nome do colaborador: substitui _ por espaço e capitaliza */
+function formatColabName(name: string) {
+  return name.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+}
+
+/** Abreviação para o selector: primeiro nome */
+function shortColabName(name: string) {
+  const parts = name.replace(/_/g, " ").trim().split(" ");
+  if (parts.length === 1) return parts[0];
+  return `${parts[0]} ${parts[parts.length - 1]}`;
 }
 
 const CustomTooltip = ({ active, payload, label }: any) => {
@@ -76,7 +89,7 @@ function KpiCard({ title, value, icon, iconColor, subtitle, loading, onClick }: 
     >
       <div className="flex items-center justify-between">
         <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">{title}</span>
-        <span className={`${iconColor}`}>{icon}</span>
+        <span className={iconColor}>{icon}</span>
       </div>
       {loading ? (
         <div className="h-8 w-24 bg-muted/30 rounded animate-pulse" />
@@ -90,21 +103,45 @@ function KpiCard({ title, value, icon, iconColor, subtitle, loading, onClick }: 
 
 export default function Dashboard() {
   const [period, setPeriod] = useState("30d");
+  const [selectedColab, setSelectedColab] = useState<string>("__all__");
   const dates = useMemo(() => getPeriodDates(period), [period]);
   const { activeOrgId } = useUnit();
   const orgFilter = activeOrgId ? { orgId: activeOrgId } : {};
   const [, navigate] = useLocation();
 
+  // Lista de colaboradores para o selector
+  const { data: colaboradores } = trpc.colaboradores.list.useQuery(orgFilter);
+
+  // Colaboradores com vendas reais (filtra "Colaborador Caixa" e similares)
+  const colabOptions = useMemo(() => {
+    if (!colaboradores) return [];
+    return colaboradores
+      .filter((c: any) => {
+        const nome = c.colaboradorNome ?? "";
+        return nome !== "" && nome !== "Colaborador Caixa";
+      })
+      .map((c: any) => ({
+        value: c.colaboradorNome as string,
+        label: formatColabName(c.colaboradorNome ?? ""),
+        short: shortColabName(c.colaboradorNome ?? ""),
+      }))
+      .sort((a: any, b: any) => a.label.localeCompare(b.label));
+  }, [colaboradores]);
+
+  const colaboradorFilter = selectedColab !== "__all__" ? { colaboradorNome: selectedColab } : {};
+
   const { data: kpis, isLoading: loadingKpis } = trpc.dashboard.kpis.useQuery({
     dataInicio: dates.inicio,
     dataFim: dates.fim,
     ...orgFilter,
+    ...colaboradorFilter,
   });
 
   const { data: diario, isLoading: loadingDiario } = trpc.dashboard.diario.useQuery({
     dataInicio: dates.inicio,
     dataFim: dates.fim,
     ...orgFilter,
+    ...colaboradorFilter,
   });
 
   const { data: porColaborador, isLoading: loadingColab } = trpc.dashboard.porColaborador.useQuery({
@@ -133,11 +170,15 @@ export default function Dashboard() {
   const colaboradorData = useMemo(() => {
     if (!porColaborador) return [];
     return porColaborador.slice(0, 8).map((c: any) => ({
-      nome: String(c.colaboradorNome ?? c.nome ?? `Colab ${c.colaboradorId}`).replace(/_/g, " ").split(" ")[0],
+      nome: shortColabName(String(c.colaboradorNome ?? `Colab ${c.colaboradorId}`)),
       Faturamento: Number(c.faturamento),
       Atendimentos: Number(c.atendimentos),
     }));
   }, [porColaborador]);
+
+  const selectedColabLabel = selectedColab === "__all__"
+    ? "Todos os colaboradores"
+    : colabOptions.find((c: any) => c.value === selectedColab)?.label ?? selectedColab;
 
   const handleDrillFaturamento = () => {
     navigate(`/faturamento?inicio=${dates.inicio}&fim=${dates.fim}`);
@@ -147,21 +188,58 @@ export default function Dashboard() {
     <div className="space-y-6">
       <PageHeader
         title="Dashboard"
-        subtitle="Visão geral do desempenho da barbearia"
+        subtitle={
+          selectedColab !== "__all__"
+            ? `Desempenho individual · ${selectedColabLabel}`
+            : "Visão geral do desempenho da barbearia"
+        }
         icon={<LayoutDashboard className="h-5 w-5" />}
         actions={
-          <Select value={period} onValueChange={setPeriod}>
-            <SelectTrigger className="w-40 h-8 text-sm">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {PERIODS.map(p => (
-                <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="flex items-center gap-2">
+            {/* Selector de Colaborador */}
+            <Select value={selectedColab} onValueChange={setSelectedColab}>
+              <SelectTrigger className="w-52 h-8 text-sm">
+                <User className="h-3.5 w-3.5 mr-1.5 text-muted-foreground shrink-0" />
+                <SelectValue placeholder="Todos os colaboradores" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all__">Todos os colaboradores</SelectItem>
+                {colabOptions.map((c: any) => (
+                  <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {/* Selector de Período */}
+            <Select value={period} onValueChange={setPeriod}>
+              <SelectTrigger className="w-40 h-8 text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PERIODS.map(p => (
+                  <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         }
       />
+
+      {/* Badge de filtro activo */}
+      {selectedColab !== "__all__" && (
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" className="text-xs border-primary/40 text-primary bg-primary/5 px-3 py-1">
+            <User className="h-3 w-3 mr-1.5" />
+            {selectedColabLabel}
+          </Badge>
+          <button
+            onClick={() => setSelectedColab("__all__")}
+            className="text-xs text-muted-foreground hover:text-foreground underline"
+          >
+            Limpar filtro
+          </button>
+        </div>
+      )}
 
       {/* Linha 1: 5 KPIs principais */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
@@ -269,8 +347,8 @@ export default function Dashboard() {
         />
       </div>
 
-      {/* Clientes Stats */}
-      {clienteStats && (
+      {/* Clientes Stats (apenas quando "Todos") */}
+      {selectedColab === "__all__" && clienteStats && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="bg-card border border-border rounded-lg p-3 text-center">
             <p className="text-2xl font-bold text-foreground">{clienteStats.total}</p>
@@ -296,6 +374,9 @@ export default function Dashboard() {
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
             Faturamento Diário
+            {selectedColab !== "__all__" && (
+              <span className="ml-2 text-primary normal-case font-normal">· {selectedColabLabel}</span>
+            )}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -330,7 +411,7 @@ export default function Dashboard() {
         </CardContent>
       </Card>
 
-      {/* Ranking Colaboradores */}
+      {/* Ranking Colaboradores (sempre visível, sem filtro de colaborador) */}
       <Card className="border-border shadow-vip">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
@@ -350,13 +431,33 @@ export default function Dashboard() {
               Nenhum dado para o período selecionado
             </div>
           ) : (
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={colaboradorData} layout="vertical" margin={{ top: 0, right: 10, bottom: 0, left: 60 }}>
+            <ResponsiveContainer width="100%" height={Math.max(180, colaboradorData.length * 32)}>
+              <BarChart data={colaboradorData} layout="vertical" margin={{ top: 0, right: 10, bottom: 0, left: 70 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.22 0.01 250)" horizontal={false} />
                 <XAxis type="number" tick={{ fontSize: 11, fill: "oklch(0.62 0 0)" }} tickLine={false} axisLine={false} tickFormatter={(v) => `R$${(v/1000).toFixed(0)}k`} />
-                <YAxis type="category" dataKey="nome" tick={{ fontSize: 11, fill: "oklch(0.62 0 0)" }} tickLine={false} axisLine={false} width={60} />
+                <YAxis
+                  type="category"
+                  dataKey="nome"
+                  tick={(props) => {
+                    const { x, y, payload } = props;
+                    const isSelected = selectedColab !== "__all__" &&
+                      payload.value.toLowerCase().includes(selectedColab.replace(/_/g, " ").split(" ")[0].toLowerCase());
+                    return (
+                      <text x={x} y={y} dy={4} textAnchor="end" fontSize={11}
+                        fill={isSelected ? "oklch(0.72 0.13 78)" : "oklch(0.62 0 0)"}
+                        fontWeight={isSelected ? "600" : "400"}>
+                        {payload.value}
+                      </text>
+                    );
+                  }}
+                  tickLine={false} axisLine={false} width={70}
+                />
                 <Tooltip content={<CustomTooltip />} />
-                <Bar dataKey="Faturamento" fill="oklch(0.72 0.13 78)" radius={[0, 4, 4, 0]} />
+                <Bar
+                  dataKey="Faturamento"
+                  radius={[0, 4, 4, 0]}
+                  fill="oklch(0.72 0.13 78)"
+                />
               </BarChart>
             </ResponsiveContainer>
           )}

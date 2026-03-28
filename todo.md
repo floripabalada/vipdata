@@ -117,3 +117,8 @@
 - [x] Adicionar endpoint tRPC dashboard.kpis actualizado com getDashboardKpisCompleto
 - [x] Redesenhar Dashboard.tsx com 10 cards KPI (2 linhas de 5) no estilo do original
 - [ ] Implementar comparativos SPLY/MOM nos cards (dados históricos insuficientes por ora)
+
+## Filtro por colaborador no Dashboard
+- [x] Adicionar selector "Todos os colaboradores" no Dashboard ao lado do filtro de período
+- [x] Passar colaboradorNome para o endpoint dashboard.kpis
+- [x] Garantir que todos os 10 KPIs reflectem o colaborador seleccionado
