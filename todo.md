@@ -127,3 +127,13 @@
 - [x] Criar endpoint tRPC dashboard.rankingCompleto com todos os KPIs por colaborador
 - [x] Implementar cards individuais com posição, nome, Fat./Dia, dias trabalhados e 9 métricas
 - [x] Ordenar por faturamento decrescente, filtrado pelo período e unidade seleccionados
+
+## Identidade Visual Barbearia VIP
+- [x] Aplicar variáveis CSS da identidade VIP no index.css (verde neon #70dc8f, dourado #e9c349, fundos escuros)
+- [x] Carregar fontes Plus Jakarta Sans + Manrope via Google Fonts no index.html
+- [x] Aplicar border-radius 0.125rem (cantos quase retos) em toda a UI
+- [x] Actualizar botão primário com gradiente verde VIP (#70dc8f → #008744)
+- [x] Actualizar botão secundário com outline dourado
+- [x] Aplicar glassmorphism na sidebar/navbar
+- [x] Actualizar inputs com foco verde VIP (box-shadow 0 2px 0 0 #70dc8f)
+- [x] Ajustar tipografia: títulos Plus Jakarta Sans 800, corpo Manrope 400-600

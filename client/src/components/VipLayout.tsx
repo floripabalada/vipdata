@@ -38,7 +38,7 @@ import {
   Package,
   RefreshCw,
   Settings,
-  Sparkles,
+  Scissors,
   UserCheck,
   Users,
 } from "lucide-react";
@@ -46,7 +46,7 @@ import { useLocation } from "wouter";
 
 const navGroups = [
   {
-    label: "Visão Geral",
+    label: "Principal",
     items: [
       { title: "Dashboard", url: "/", icon: LayoutDashboard },
       { title: "Dashboard Mensal", url: "/dashboard-mensal", icon: BarChart3 },
@@ -84,12 +84,36 @@ function VipSidebar() {
   const collapsed = state === "collapsed";
 
   return (
-    <Sidebar collapsible="icon" className="border-r border-sidebar-border bg-sidebar">
+    <Sidebar
+      collapsible="icon"
+      className="border-r border-sidebar-border"
+      style={{ background: "rgba(13, 13, 13, 0.92)", backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)" }}
+    >
+      {/* Logo */}
       <SidebarHeader className="border-b border-sidebar-border p-4 space-y-3">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-6 w-6 text-primary shrink-0" />
+        <div className="flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded-[0.125rem] bg-gradient-to-br from-[#70dc8f] to-[#008744] flex items-center justify-center shrink-0">
+            <Scissors className="h-3.5 w-3.5 text-[#00210c]" />
+          </div>
           {!collapsed && (
-            <span className="text-lg font-bold text-gradient-gold">VIP Data</span>
+            <div className="flex flex-col leading-none">
+              <span
+                className="text-base font-extrabold tracking-tight"
+                style={{
+                  fontFamily: "'Plus Jakarta Sans', sans-serif",
+                  letterSpacing: "-0.02em",
+                  background: "linear-gradient(135deg, #70dc8f 0%, #e9c349 100%)",
+                  WebkitBackgroundClip: "text",
+                  WebkitTextFillColor: "transparent",
+                  backgroundClip: "text",
+                }}
+              >
+                VIP Data
+              </span>
+              <span className="text-[9px] text-muted-foreground tracking-[0.12em] uppercase" style={{ fontFamily: "'Manrope', sans-serif" }}>
+                Barbearia VIP
+              </span>
+            </div>
           )}
         </div>
         <OrgSelector collapsed={collapsed} />
@@ -97,8 +121,11 @@ function VipSidebar() {
 
       <SidebarContent className="px-2 py-2">
         {navGroups.map((group) => (
-          <SidebarGroup key={group.label}>
-            <SidebarGroupLabel className="text-xs text-muted-foreground uppercase tracking-wider px-2">
+          <SidebarGroup key={group.label} className="mb-1">
+            <SidebarGroupLabel
+              className="text-[10px] uppercase tracking-[0.12em] px-2 mb-0.5"
+              style={{ fontFamily: "'Manrope', sans-serif", color: "oklch(0.45 0.02 145)" }}
+            >
               {group.label}
             </SidebarGroupLabel>
             <SidebarGroupContent>
@@ -114,14 +141,20 @@ function VipSidebar() {
                       >
                         <button
                           onClick={() => navigate(item.url)}
-                          className={`flex items-center gap-3 px-3 py-2 rounded-md transition-all duration-200 w-full text-left
+                          className={`flex items-center gap-3 px-3 py-2 transition-all duration-200 w-full text-left text-sm
                             ${active
-                              ? "bg-primary/15 text-primary border-l-2 border-primary"
-                              : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-foreground"
+                              ? "text-[#70dc8f] border-l-2 border-[#70dc8f]"
+                              : "text-sidebar-foreground hover:text-[#70dc8f]"
                             }`}
+                          style={{
+                            borderRadius: "0.125rem",
+                            background: active ? "rgba(112, 220, 143, 0.08)" : "transparent",
+                            fontFamily: "'Manrope', sans-serif",
+                            fontWeight: active ? 600 : 400,
+                          }}
                         >
-                          <item.icon className={`h-4 w-4 shrink-0 ${active ? "text-primary" : ""}`} />
-                          {!collapsed && <span className="font-medium">{item.title}</span>}
+                          <item.icon className={`h-4 w-4 shrink-0 ${active ? "text-[#70dc8f]" : ""}`} />
+                          {!collapsed && <span>{item.title}</span>}
                         </button>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
@@ -135,7 +168,7 @@ function VipSidebar() {
 
       <SidebarFooter className="border-t border-sidebar-border p-4">
         {!collapsed && (
-          <p className="text-xs text-muted-foreground text-center">
+          <p className="text-[10px] text-muted-foreground text-center tracking-wider" style={{ fontFamily: "'Manrope', sans-serif" }}>
             © {new Date().getFullYear()} VIP Data
           </p>
         )}
@@ -160,26 +193,75 @@ export default function VipLayout({ children }: { children: React.ReactNode }) {
 
   if (!user) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-background">
-        <div className="flex flex-col items-center gap-8 p-8 max-w-md w-full">
-          <div className="flex flex-col items-center gap-3">
-            <Sparkles className="h-12 w-12 text-primary" />
-            <h1 className="text-2xl font-bold text-gradient-gold text-center">VIP Data</h1>
-            <p className="text-sm text-muted-foreground text-center">
+      <div
+        className="flex items-center justify-center min-h-screen"
+        style={{ background: "linear-gradient(135deg, #0d0d0d 0%, #131313 50%, #0a0a0a 100%)" }}
+      >
+        {/* Glow de fundo */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background: "radial-gradient(ellipse 800px 600px at 50% 40%, rgba(112, 220, 143, 0.06), transparent 70%)",
+          }}
+        />
+        <div className="relative flex flex-col items-center gap-8 p-8 max-w-sm w-full">
+          {/* Logo */}
+          <div className="flex flex-col items-center gap-4">
+            <div
+              className="w-16 h-16 flex items-center justify-center"
+              style={{
+                background: "linear-gradient(135deg, #70dc8f 0%, #008744 100%)",
+                borderRadius: "0.125rem",
+                boxShadow: "0 0 40px rgba(112, 220, 143, 0.3)",
+              }}
+            >
+              <Scissors className="h-8 w-8 text-[#00210c]" />
+            </div>
+            <div className="text-center">
+              <h1
+                className="text-3xl font-extrabold tracking-tight"
+                style={{
+                  fontFamily: "'Plus Jakarta Sans', sans-serif",
+                  letterSpacing: "-0.02em",
+                  background: "linear-gradient(135deg, #70dc8f 0%, #e9c349 100%)",
+                  WebkitBackgroundClip: "text",
+                  WebkitTextFillColor: "transparent",
+                  backgroundClip: "text",
+                }}
+              >
+                VIP Data
+              </h1>
+              <p
+                className="text-xs text-muted-foreground mt-1 tracking-[0.15em] uppercase"
+                style={{ fontFamily: "'Manrope', sans-serif" }}
+              >
+                Barbearia VIP
+              </p>
+            </div>
+            <p className="text-sm text-muted-foreground text-center" style={{ fontFamily: "'Manrope', sans-serif" }}>
               Gestão Inteligente de Dados para Barbearias
             </p>
           </div>
+
+          {/* CTA */}
           <div className="w-full space-y-3">
-            <p className="text-sm text-muted-foreground text-center">
+            <p className="text-xs text-muted-foreground text-center" style={{ fontFamily: "'Manrope', sans-serif" }}>
               Acesso restrito. Faça login para continuar.
             </p>
-            <Button
+            <button
               onClick={() => { window.location.href = getLoginUrl(); }}
-              size="lg"
-              className="w-full shadow-gold"
+              className="w-full py-3 px-6 font-bold uppercase tracking-wider transition-all duration-300 hover:shadow-[0_0_28px_rgba(112,220,143,0.35)] hover:-translate-y-px"
+              style={{
+                background: "linear-gradient(135deg, #70dc8f 0%, #008744 100%)",
+                color: "#00210c",
+                fontFamily: "'Plus Jakarta Sans', sans-serif",
+                letterSpacing: "0.05em",
+                borderRadius: "0.125rem",
+                fontSize: "0.875rem",
+              }}
             >
               Entrar com Manus
-            </Button>
+            </button>
           </div>
         </div>
       </div>
@@ -195,26 +277,42 @@ export default function VipLayout({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen w-full dark">
         <VipSidebar />
         <SidebarInset className="flex flex-col flex-1 min-w-0">
-          {/* Header */}
-          <header className="flex h-14 items-center gap-3 border-b border-border px-4 bg-background/80 backdrop-blur-sm sticky top-0 z-10">
-            <SidebarTrigger className="text-muted-foreground hover:text-foreground" />
+          {/* Header com glassmorphism */}
+          <header
+            className="flex h-14 items-center gap-3 border-b border-border px-4 sticky top-0 z-10"
+            style={{
+              background: "rgba(19, 19, 19, 0.75)",
+              backdropFilter: "blur(20px)",
+              WebkitBackdropFilter: "blur(20px)",
+            }}
+          >
+            <SidebarTrigger className="text-muted-foreground hover:text-[#70dc8f] transition-colors" />
             <div className="flex-1" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="gap-2 h-8">
+                <Button variant="ghost" size="sm" className="gap-2 h-8 hover:bg-primary/10">
                   <Avatar className="h-6 w-6">
-                    <AvatarFallback className="text-xs bg-primary/20 text-primary">
+                    <AvatarFallback
+                      className="text-xs font-bold"
+                      style={{
+                        background: "linear-gradient(135deg, rgba(112, 220, 143, 0.2) 0%, rgba(0, 135, 68, 0.2) 100%)",
+                        color: "#70dc8f",
+                        fontFamily: "'Plus Jakarta Sans', sans-serif",
+                      }}
+                    >
                       {initials}
                     </AvatarFallback>
                   </Avatar>
-                  <span className="text-sm font-medium hidden sm:inline">{user.name}</span>
+                  <span className="text-sm font-medium hidden sm:inline" style={{ fontFamily: "'Manrope', sans-serif" }}>
+                    {user.name}
+                  </span>
                   <ChevronDown className="h-3 w-3 text-muted-foreground" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
                 <div className="px-2 py-1.5">
-                  <p className="text-sm font-medium">{user.name}</p>
-                  <p className="text-xs text-muted-foreground">{user.email}</p>
+                  <p className="text-sm font-semibold" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{user.name}</p>
+                  <p className="text-xs text-muted-foreground" style={{ fontFamily: "'Manrope', sans-serif" }}>{user.email}</p>
                 </div>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={logout} className="text-destructive">
