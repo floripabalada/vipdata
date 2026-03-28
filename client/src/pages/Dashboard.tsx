@@ -92,7 +92,11 @@ function KpiCard({ title, value, icon, iconColor, subtitle, loading }: KpiCardPr
       {loading ? (
         <div className="h-8 w-24 bg-muted/30 rounded animate-pulse" />
       ) : (
-        <span className="text-2xl font-bold text-foreground leading-tight break-words min-w-0">{value}</span>
+        <span
+          className="font-bold text-foreground leading-tight block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap"
+          style={{ fontSize: "clamp(0.85rem, 1.8vw, 1.2rem)" }}
+          title={value}
+        >{value}</span>
       )}
       {subtitle && <span className="text-[10px] text-muted-foreground">{subtitle}</span>}
     </div>
