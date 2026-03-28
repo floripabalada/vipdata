@@ -212,3 +212,8 @@
 - [ ] Página de Metas no frontend com criação/edição por unidade
 - [ ] Notificações automáticas quando meta é atingida ou ficou abaixo
 - [ ] Indicador de meta no Ranking de Rede (barra de progresso)
+
+## Gráfico Comparativo Mensal no Dashboard
+- [x] Endpoint getFaturamentoMensal6Meses no db.ts
+- [x] Endpoint tRPC dashboard.faturamentoMensal6Meses no routers.ts
+- [x] Gráfico de barras agrupadas (Faturamento + Atendimentos + Ticket Médio) no Dashboard

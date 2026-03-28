@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer
+  AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer
 } from "recharts";
 import {
   LayoutDashboard, DollarSign, Users, TrendingUp, Scissors, Calendar,
@@ -279,6 +279,21 @@ export default function Dashboard() {
   });
 
   const { data: clienteStats } = trpc.clientes.stats.useQuery(orgFilter);
+
+  // ─── Faturamento mensal 6 meses ──────────────────────────────────────────
+  const { data: mensal6Meses, isLoading: loadingMensal6 } = trpc.dashboard.mensal6Meses.useQuery(
+    activeOrgId ? { orgId: activeOrgId } : {}
+  );
+
+  const mensal6Data = useMemo(() => {
+    if (!mensal6Meses) return [];
+    return (mensal6Meses as any[]).map((m: any) => ({
+      mes: m.mesLabel,
+      Faturamento: Number(m.faturamento),
+      Atendimentos: Number(m.atendimentos),
+      "Ticket Médio": Number(m.ticketMedio),
+    }));
+  }, [mensal6Meses]);
 
   const chartData = useMemo(() => {
     if (!diario) return [];
@@ -585,6 +600,52 @@ export default function Dashboard() {
           </div>
         </div>
       )}
+
+      {/* Comparativo Mensal — últimos 6 meses */}
+      <Card className="border-border shadow-vip">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+            Comparativo Mensal — Últimos 6 Meses
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loadingMensal6 ? (
+            <div className="h-64 flex items-center justify-center">
+              <div className="relative h-6 w-6">
+                <div className="absolute inset-0 rounded-full border-2 border-primary/20" />
+                <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-primary animate-spin" />
+              </div>
+            </div>
+          ) : mensal6Data.length === 0 ? (
+            <div className="h-64 flex items-center justify-center text-muted-foreground text-sm">
+              Nenhum dado disponível
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height={280}>
+              <BarChart data={mensal6Data} margin={{ top: 5, right: 10, bottom: 0, left: 0 }} barCategoryGap="20%" barGap={2}>
+                <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.22 0.01 250)" vertical={false} />
+                <XAxis dataKey="mes" tick={{ fontSize: 11, fill: "oklch(0.62 0 0)" }} tickLine={false} axisLine={false} />
+                <YAxis yAxisId="fat" orientation="left" tick={{ fontSize: 10, fill: "oklch(0.62 0 0)" }} tickLine={false} axisLine={false} tickFormatter={(v) => `R$${(v/1000).toFixed(0)}k`} />
+                <YAxis yAxisId="atend" orientation="right" tick={{ fontSize: 10, fill: "oklch(0.62 0 0)" }} tickLine={false} axisLine={false} />
+                <Tooltip
+                  contentStyle={{ background: "oklch(0.16 0.01 250)", border: "1px solid oklch(0.25 0.01 250)", borderRadius: "8px", fontSize: 12 }}
+                  labelStyle={{ color: "oklch(0.62 0 0)", marginBottom: 4 }}
+                  formatter={(value: any, name: string) => [
+                    name === "Faturamento" ? formatCurrency(Number(value)) :
+                    name === "Ticket Médio" ? formatCurrency(Number(value)) :
+                    Number(value).toLocaleString("pt-BR"),
+                    name
+                  ]}
+                />
+                <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
+                <Bar yAxisId="fat" dataKey="Faturamento" fill="oklch(0.72 0.13 78)" radius={[3, 3, 0, 0]} maxBarSize={40} />
+                <Bar yAxisId="fat" dataKey="Ticket Médio" fill="oklch(0.6 0.18 220)" radius={[3, 3, 0, 0]} maxBarSize={40} />
+                <Bar yAxisId="atend" dataKey="Atendimentos" fill="oklch(0.6 0.18 160)" radius={[3, 3, 0, 0]} maxBarSize={40} />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Faturamento Diário */}
       <Card className="border-border shadow-vip">

@@ -12,7 +12,7 @@ import {
   getServicos, getServicosComStats, createServico, updateServico, deleteServico,
   getClientes, getClienteStats, getClientesNovosPorMes, getRetencaoMensal, createCliente, updateCliente,
   getVendas, getDashboardKpis, getDashboardKpisCompleto, getRankingColaboradoresCompleto, getRankingRede, getFaturamentoDiario, getFaturamentoPorColaborador,
-  getFaturamentoMensal, getFaturamentoPorProduto, getFaturamentoPorPagamento, createVenda,
+  getFaturamentoMensal, getFaturamentoPorProduto, getFaturamentoPorPagamento, createVenda, getFaturamentoMensal6Meses,
   getRegrasComissao, createRegraComissao, updateRegraComissao,
   getComissoes, upsertComissao, calcularComissoesDoMes,
   getFolgas, createFolga, deleteFolga,
@@ -213,6 +213,9 @@ export const appRouter = router({
     porPagamento: protectedProcedure
       .input(z.object({ dataInicio: z.string(), dataFim: z.string(), orgId: z.number().optional() }))
       .query(({ input }) => getFaturamentoPorPagamento(input.dataInicio, input.dataFim, input.orgId)),
+    mensal6Meses: protectedProcedure
+      .input(z.object({ orgId: z.number().optional() }).optional())
+      .query(({ input }) => getFaturamentoMensal6Meses(input?.orgId)),
   }),
 
   // ─── VENDAS ─────────────────────────────────────────────────────────────
