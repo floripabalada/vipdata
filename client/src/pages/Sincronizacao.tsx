@@ -176,10 +176,8 @@ export default function Sincronizacao() {
             size="sm"
             onClick={() => {
               if (activeOrgId) {
-                // Unidade específica seleccionada: sincronizar apenas ela
                 triggerOrgMutation.mutate({ orgId: activeOrgId });
               } else {
-                // Todas as unidades
                 triggerAllMutation.mutate();
               }
             }}
@@ -189,26 +187,48 @@ export default function Sincronizacao() {
             <Zap className="h-4 w-4 mr-2" />
             {autoSync?.isRunning ? "A sincronizar..." : activeOrgId ? `Sincronizar ${activeOrg?.nome ?? "Unidade"} (13 meses)` : "Sincronizar Tudo (13 meses)"}
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              if (activeOrgId) {
-                // Unidade específica: importar histórico apenas dela
-                triggerFullHistoryOrgMutation.mutate({ orgId: activeOrgId });
-              } else {
-                // Todas as unidades
-                triggerFullHistoryMutation.mutate();
-              }
-            }}
-            disabled={triggerOrgMutation.isPending || triggerAllMutation.isPending || triggerFullHistoryMutation.isPending || triggerFullHistoryOrgMutation.isPending || autoSync?.isRunning}
-            title={activeOrgId ? `Importa todo o histórico de ${activeOrg?.nome ?? "unidade seleccionada"} desde 2014` : "Busca todos os dados de todas as unidades desde 2014 — pode demorar vários minutos"}
-          >
-            <Database className="h-4 w-4 mr-2" />
-            {(triggerFullHistoryMutation.isPending || triggerFullHistoryOrgMutation.isPending) ? "A importar histórico..." : activeOrgId ? `Histórico Completo — ${activeOrg?.nome ?? "Unidade"}` : "Importar Histórico Completo (Todas)"}
-          </Button>
         </div>
       </div>
+
+      {/* Bloco de Importação Histórica — separado para evitar confusão */}
+      <Card className="border-amber-500/40 bg-amber-500/5">
+        <CardContent className="py-4">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div className="flex items-center gap-3">
+              <Database className="h-5 w-5 text-amber-400 shrink-0" />
+              <div>
+                <p className="text-sm font-semibold text-foreground">
+                  {activeOrgId ? `Importar Histórico Completo — ${activeOrg?.nome ?? "Unidade"}` : "Importar Histórico Completo (Todas as Unidades)"}
+                </p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {activeOrgId
+                    ? `Busca todos os dados de ${activeOrg?.nome ?? "esta unidade"} desde 2014. Pode demorar vários minutos.`
+                    : "Busca todos os dados de todas as 31 unidades desde 2014. Pode demorar 4–5 horas. Não feche o sistema."}
+                </p>
+              </div>
+            </div>
+            <Button
+              size="sm"
+              onClick={() => {
+                if (activeOrgId) {
+                  triggerFullHistoryOrgMutation.mutate({ orgId: activeOrgId });
+                } else {
+                  triggerFullHistoryMutation.mutate();
+                }
+              }}
+              disabled={triggerOrgMutation.isPending || triggerAllMutation.isPending || triggerFullHistoryMutation.isPending || triggerFullHistoryOrgMutation.isPending || autoSync?.isRunning}
+              className="bg-amber-500 hover:bg-amber-600 text-black font-semibold shrink-0"
+            >
+              <Database className="h-4 w-4 mr-2" />
+              {(triggerFullHistoryMutation.isPending || triggerFullHistoryOrgMutation.isPending)
+                ? "A importar histórico..."
+                : activeOrgId
+                  ? `Iniciar Histórico — ${activeOrg?.nome ?? "Unidade"}`
+                  : "Iniciar Histórico Completo (Todas)"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Painel de Estado Global do Auto-Sync */}
       <Card className="bg-card border-border">
