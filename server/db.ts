@@ -265,16 +265,11 @@ export async function getRankingColaboradoresCompleto(filters: { dataInicio: str
       gte(vendasApiRaw.vendaDataTs, toDateStart(filters.dataInicio)),
       lte(vendasApiRaw.vendaDataTs, toDateEnd(filters.dataFim)),
       ne(vendasApiRaw.colaboradorNome, ""),
-      // Clientes novos: se a org tem dataCadastro importado, usar apenas dataCadastro;
-      // senão usar primeiraVenda. Usar UNION para não misturar os dois grupos.
+      // Todos os clientes têm dataCadastro; excluir marcador '2014-12-31' (antigos pré-Jan/2025)
       sql`${vendasApiRaw.clienteId} IN (
         SELECT clienteId FROM dimensao_clientes
         WHERE dataCadastro >= ${filters.dataInicio} AND dataCadastro <= ${filters.dataFim}
-        UNION
-        SELECT clienteId FROM dimensao_clientes
-        WHERE dataCadastro IS NULL
-          AND primeiraVenda >= ${toDateStart(filters.dataInicio)} AND primeiraVenda <= ${toDateEnd(filters.dataFim)}
-          AND orgId NOT IN (SELECT DISTINCT orgId FROM dimensao_clientes WHERE dataCadastro IS NOT NULL AND orgId IS NOT NULL)
+          AND dataCadastro != '2014-12-31'
       )`,
     ))
     .groupBy(vendasApiRaw.colaboradorNome);
@@ -591,39 +586,19 @@ export async function getDashboardKpisCompleto(filters: { dataInicio: string; da
   // Clientes novos no período:
   // - Se a org tem dataCadastro importado (Excel) -> usar APENAS dataCadastro (preciso)
   // - Se a org não tem dataCadastro -> usar primeiraVenda como fallback
-  // Não misturar os dois na mesma query para evitar contar clientes antigos que visitaram pela 1ª vez
+  // Todos os clientes têm dataCadastro: real (Excel) ou marcador '2014-12-31' (antigos pré-Jan/2025)
+  // Excluir o marcador para contar apenas novos reais
   const orgIdFilter = filters.orgId ? eq(dimensaoClientes.orgId, filters.orgId) : undefined;
   
-  // Verificar se a org tem dataCadastro importado
-  const orgHasDataCadastro = filters.orgId
-    ? (await db.select({ cnt: sql<number>`COUNT(${dimensaoClientes.dataCadastro})` })
-        .from(dimensaoClientes)
-        .where(and(eq(dimensaoClientes.orgId, filters.orgId), sql`${dimensaoClientes.dataCadastro} IS NOT NULL`))
-        .then(r => Number(r[0]?.cnt ?? 0) > 0))
-    : false; // Para 'todas as unidades', usar lógica mista
-  
-  let clientesNovos: number;
-  if (filters.orgId && orgHasDataCadastro) {
-    // Org com dataCadastro: usar apenas dataCadastro
-    const novosRows = await db.select({ cnt: sql<number>`COUNT(DISTINCT ${dimensaoClientes.clienteId})` })
-      .from(dimensaoClientes)
-      .where(and(
-        orgIdFilter,
-        sql`${dimensaoClientes.dataCadastro} >= ${filters.dataInicio}`,
-        sql`${dimensaoClientes.dataCadastro} <= ${filters.dataFim}`,
-      ));
-    clientesNovos = Number(novosRows[0]?.cnt ?? 0);
-  } else {
-    // Org sem dataCadastro ou todas as unidades: usar primeiraVenda
-    const novosRows = await db.select({ cnt: sql<number>`COUNT(DISTINCT ${dimensaoClientes.clienteId})` })
-      .from(dimensaoClientes)
-      .where(and(
-        orgIdFilter,
-        gte(dimensaoClientes.primeiraVenda, toDateStart(filters.dataInicio)),
-        lte(dimensaoClientes.primeiraVenda, toDateEnd(filters.dataFim)),
-      ));
-    clientesNovos = Number(novosRows[0]?.cnt ?? 0);
-  }
+  const novosRows = await db.select({ cnt: sql<number>`COUNT(DISTINCT ${dimensaoClientes.clienteId})` })
+    .from(dimensaoClientes)
+    .where(and(
+      orgIdFilter,
+      sql`${dimensaoClientes.dataCadastro} >= ${filters.dataInicio}`,
+      sql`${dimensaoClientes.dataCadastro} <= ${filters.dataFim}`,
+      sql`${dimensaoClientes.dataCadastro} != '2014-12-31'`,
+    ));
+  const clientesNovos = Number(novosRows[0]?.cnt ?? 0);
 
   return {
     faturamento: fat,
@@ -978,22 +953,14 @@ export async function getRankingRede(filters: { dataInicio: string; dataFim: str
   const orgRows = await db.select({ id: orgs.id, nome: orgs.nome }).from(orgs);
   const orgMap = new Map(orgRows.map(o => [o.id, o.nome]));
 
-  // Clientes novos por org:
-  // Para orgs COM dataCadastro importado: usar dataCadastro (preciso)
-  // Para orgs SEM dataCadastro: usar primeiraVenda
-  // Usar UNION para combinar os dois grupos sem misturar
+  // Todos os clientes têm dataCadastro: real (Excel) ou marcador '2014-12-31' (antigos pré-Jan/2025)
+  // Excluir o marcador para contar apenas novos reais
   const db2 = await getDb();
   const novosRawResult = await db2!.execute(sql.raw(`
     SELECT orgId, COUNT(DISTINCT clienteId) AS cnt
     FROM dimensao_clientes
     WHERE dataCadastro >= '${filters.dataInicio}' AND dataCadastro <= '${filters.dataFim}'
-    GROUP BY orgId
-    UNION ALL
-    SELECT orgId, COUNT(DISTINCT clienteId) AS cnt
-    FROM dimensao_clientes
-    WHERE dataCadastro IS NULL
-      AND primeiraVenda >= '${filters.dataInicio} 00:00:00' AND primeiraVenda <= '${filters.dataFim} 23:59:59'
-      AND orgId NOT IN (SELECT DISTINCT orgId FROM dimensao_clientes WHERE dataCadastro IS NOT NULL AND orgId IS NOT NULL)
+      AND dataCadastro != '2014-12-31'
     GROUP BY orgId
   `)) as any;
   const novosRawRows = Array.isArray(novosRawResult) ? (Array.isArray(novosRawResult[0]) ? novosRawResult[0] : novosRawResult) : [];
@@ -1241,21 +1208,13 @@ export async function getRaioXClientes(opts: {
 
   // ── 1b. Novos clientes no período:
   // Se a org tem dataCadastro importado: usar apenas dataCadastro
-  // Se não tem: usar primeiraVenda
+  // Todos os clientes têm dataCadastro; excluir marcador '2014-12-31' (antigos pré-Jan/2025)
   const novosResult = await db.execute(sql.raw(`
-    SELECT COUNT(DISTINCT clienteId) AS novos FROM (
-      -- Orgs COM dataCadastro: usar dataCadastro
-      SELECT clienteId FROM dimensao_clientes
-      WHERE dataCadastro >= '${inicio}' AND dataCadastro <= '${fim}'
+    SELECT COUNT(DISTINCT clienteId) AS novos
+    FROM dimensao_clientes
+    WHERE dataCadastro >= '${inicio}' AND dataCadastro <= '${fim}'
+      AND dataCadastro != '2014-12-31'
       ${orgId != null ? `AND orgId = ${Number(orgId)}` : ''}
-      UNION
-      -- Orgs SEM dataCadastro: usar primeiraVenda
-      SELECT clienteId FROM dimensao_clientes
-      WHERE dataCadastro IS NULL
-        AND primeiraVenda >= '${inicio}' AND primeiraVenda <= '${fim} 23:59:59'
-        AND orgId NOT IN (SELECT DISTINCT orgId FROM dimensao_clientes WHERE dataCadastro IS NOT NULL AND orgId IS NOT NULL)
-        ${orgId != null ? `AND orgId = ${Number(orgId)}` : ''}
-    ) combined
   `)) as any;
 
   // ── 2. Resgatados no período (estavam perdidos, voltaram) ──────────────────────────────────
@@ -1412,26 +1371,11 @@ export async function getRaioXClientes(opts: {
     FROM (
       SELECT
         clienteId,
-        DATE_FORMAT(
-          CASE
-            WHEN dataCadastro IS NOT NULL THEN dataCadastro
-            ELSE primeiraVenda
-          END,
-          '%Y-%m'
-        ) AS mes
+        DATE_FORMAT(dataCadastro, '%Y-%m') AS mes
       FROM dimensao_clientes
-      WHERE (
-        CASE
-          WHEN dataCadastro IS NOT NULL THEN dataCadastro
-          ELSE primeiraVenda
-        END
-      ) >= DATE_SUB('${fim}', INTERVAL 5 MONTH)
-      AND (
-        CASE
-          WHEN dataCadastro IS NOT NULL THEN dataCadastro
-          ELSE primeiraVenda
-        END
-      ) <= '${fim}'
+      WHERE dataCadastro >= DATE_SUB('${fim}', INTERVAL 5 MONTH)
+        AND dataCadastro <= '${fim}'
+        AND dataCadastro != '2014-12-31'
       ${orgId != null ? `AND orgId = ${Number(orgId)}` : ''}
     ) primeiras
     WHERE mes IS NOT NULL
@@ -1439,7 +1383,7 @@ export async function getRaioXClientes(opts: {
     ORDER BY mes ASC
   `)) as any;
 
-  // ── 10. Clientes novos no período — recorrentes e one-shot (via dataCadastro ou primeiraVenda) ──────
+  // ── 10. Clientes novos no período — recorrentes e one-shot (via dataCadastro) ──────
   const novosDetalheResult = await db.execute(sql.raw(`
     SELECT
       COUNT(DISTINCT n.clienteId) AS totalNovos,
@@ -1448,13 +1392,8 @@ export async function getRaioXClientes(opts: {
     FROM (
       SELECT clienteId
       FROM dimensao_clientes
-      WHERE (
-        CASE
-          WHEN dataCadastro IS NOT NULL
-            THEN dataCadastro >= '${inicio}' AND dataCadastro <= '${fim}'
-          ELSE primeiraVenda >= '${inicio}' AND primeiraVenda <= '${fim} 23:59:59'
-        END
-      )
+      WHERE dataCadastro >= '${inicio}' AND dataCadastro <= '${fim}'
+        AND dataCadastro != '2014-12-31'
       ${orgId != null ? `AND orgId = ${Number(orgId)}` : ''}
     ) n
     LEFT JOIN (
