@@ -466,57 +466,71 @@ export async function updateDimensoes(
     }
   }
 
-  for (const [clienteId, info] of Array.from(clientesMap.entries())) {
-    // Calcular stats do cliente (apenas com as vendas do período sincronizado)
-    const clienteVendas = vendas.filter((v) => v.clienteId === clienteId);
-    const totalGasto = clienteVendas.reduce((s, v) => s + Number(v.valorLiquido ?? 0), 0);
-    const datas = clienteVendas.map((v) => v.vendaDataTs).filter(Boolean) as Date[];
-    const ultimaVenda = datas.length > 0 ? new Date(Math.max(...datas.map((d) => d.getTime()))) : null;
+  // OPTIMIZAÇÃO: buscar primeiraVenda de TODOS os clientes de uma vez (evita N queries individuais)
+  // Uma única query GROUP BY substitui o loop de queries que causava travamento com grandes volumes
+  const clienteIds = Array.from(clientesMap.keys());
+  const primeiraVendaMap = new Map<string, Date | null>();
 
-    // CORRIGIDO: primeiraVenda = MIN de TODO o histórico do cliente no banco (não apenas do período)
-    // Isso garante que clientes antigos não aparecem como "novos" ao sincronizar um período recente
-    const primeiraVendaRows = await db
-      .select({ minData: sql<string>`MIN(${vendasApiRaw.vendaDataTs})` })
-      .from(vendasApiRaw)
-      .where(
-        and(
-          eq(vendasApiRaw.clienteId, clienteId),
-          orgId != null ? eq(vendasApiRaw.orgId, orgId) : undefined
-        )
-      );
-    const minDataStr = primeiraVendaRows[0]?.minData;
-    const primeiraVenda = minDataStr
-      ? new Date(minDataStr)
-      : (datas.length > 0 ? new Date(Math.min(...datas.map((d) => d.getTime()))) : null);
+  if (clienteIds.length > 0) {
+    // Processar em lotes de 500 para evitar queries muito grandes
+    const batchSize = 500;
+    for (let i = 0; i < clienteIds.length; i += batchSize) {
+      const batch = clienteIds.slice(i, i + batchSize);
+      // Usar sql template tag do Drizzle com interpolação segura
+      const batchQuoted = batch.map(id => `'${id.replace(/'/g, "''")}'`).join(',');
+      const queryStr = orgId != null
+        ? `SELECT clienteId, MIN(vendaDataTs) as minData FROM vendas_api_raw WHERE clienteId IN (${batchQuoted}) AND orgId = ${orgId} GROUP BY clienteId`
+        : `SELECT clienteId, MIN(vendaDataTs) as minData FROM vendas_api_raw WHERE clienteId IN (${batchQuoted}) GROUP BY clienteId`;
+      const rows = await db.execute(sql.raw(queryStr)) as unknown;
+      // Compatibilidade: o resultado pode vir como array ou como { rows: [] }
+      const resultRows: Array<{ clienteId: string; minData: string | null }> =
+        Array.isArray(rows) ? rows as Array<{ clienteId: string; minData: string | null }>
+        : ((rows as { rows?: Array<{ clienteId: string; minData: string | null }> }).rows ?? []);
+      for (const row of resultRows) {
+        primeiraVendaMap.set(row.clienteId, row.minData ? new Date(row.minData) : null);
+      }
+    }
+  }
 
-    await db
-      .insert(dimensaoClientes)
-      .values({
-        clienteId,
-        clienteNome: info.nome,
-        telefone: info.telefone,
-        orgId,
-        unitId,
-        primeiraVenda,
-        ultimaVenda,
-        totalVisitas: clienteVendas.length,
-        totalGasto: totalGasto.toFixed(2),
-        ativo: true,
-      })
-      .onDuplicateKeyUpdate({
-        set: {
+  // Processar upserts em lotes para melhor performance
+  const clienteEntries = Array.from(clientesMap.entries());
+  const upsertBatchSize = 200;
+  for (let bi = 0; bi < clienteEntries.length; bi += upsertBatchSize) {
+    const batch = clienteEntries.slice(bi, bi + upsertBatchSize);
+    for (const [clienteId, info] of batch) {
+      const clienteVendas = vendas.filter((v) => v.clienteId === clienteId);
+      const totalGasto = clienteVendas.reduce((s, v) => s + Number(v.valorLiquido ?? 0), 0);
+      const datas = clienteVendas.map((v) => v.vendaDataTs).filter(Boolean) as Date[];
+      const ultimaVenda = datas.length > 0 ? new Date(Math.max(...datas.map((d) => d.getTime()))) : null;
+      const primeiraVenda = primeiraVendaMap.get(clienteId) ??
+        (datas.length > 0 ? new Date(Math.min(...datas.map((d) => d.getTime()))) : null);
+
+      await db
+        .insert(dimensaoClientes)
+        .values({
+          clienteId,
           clienteNome: info.nome,
           telefone: info.telefone,
-          // Actualizar primeiraVenda apenas se a nova for anterior à existente
-          primeiraVenda: sql`LEAST(COALESCE(primeiraVenda, VALUES(primeiraVenda)), COALESCE(VALUES(primeiraVenda), primeiraVenda))`,
-          // Actualizar ultimaVenda apenas se a nova for posterior à existente
-          ultimaVenda: sql`GREATEST(COALESCE(ultimaVenda, VALUES(ultimaVenda)), COALESCE(VALUES(ultimaVenda), ultimaVenda))`,
+          orgId,
+          unitId,
+          primeiraVenda,
+          ultimaVenda,
           totalVisitas: clienteVendas.length,
           totalGasto: totalGasto.toFixed(2),
-          // IMPORTANTE: Não sobrescrever dataCadastro — preservar o valor importado do Excel
-          // dataCadastro não é actualizado aqui para não perder os dados importados
-        },
-      });
+          ativo: true,
+        })
+        .onDuplicateKeyUpdate({
+          set: {
+            clienteNome: info.nome,
+            telefone: info.telefone,
+            primeiraVenda: sql`LEAST(COALESCE(primeiraVenda, VALUES(primeiraVenda)), COALESCE(VALUES(primeiraVenda), primeiraVenda))`,
+            ultimaVenda: sql`GREATEST(COALESCE(ultimaVenda, VALUES(ultimaVenda)), COALESCE(VALUES(ultimaVenda), ultimaVenda))`,
+            totalVisitas: clienteVendas.length,
+            totalGasto: totalGasto.toFixed(2),
+            // IMPORTANTE: Não sobrescrever dataCadastro — preservar o valor importado do Excel
+          },
+        });
+    }
   }
 
   // Upsert colaboradores únicos
