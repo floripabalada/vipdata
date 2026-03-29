@@ -83,8 +83,21 @@ function getDateRange(): { inicio: string; fim: string } {
   const now = new Date();
   const fim = now.toISOString().slice(0, 10);
   const start = new Date(now);
-  // Apenas os últimos 2 dias (ontem + hoje) para não sobrecarregar a API
+  // Apenas os últimos 2 dias (ontem + hoje) para o scheduler automático não sobrecarregar a API
   start.setDate(start.getDate() - 2);
+  const inicio = start.toISOString().slice(0, 10);
+  return { inicio, fim };
+}
+
+/**
+ * Alcance para sincronização manual de 13 meses (usada pelo botão "Sincronizar Tudo").
+ * Busca os últimos 13 meses para garantir dados completos do período relevante.
+ */
+function getDateRange13Months(): { inicio: string; fim: string } {
+  const now = new Date();
+  const fim = now.toISOString().slice(0, 10);
+  const start = new Date(now);
+  start.setMonth(start.getMonth() - 13);
   const inicio = start.toISOString().slice(0, 10);
   return { inicio, fim };
 }
@@ -128,7 +141,8 @@ export async function syncOneUnitById(orgId: number): Promise<void> {
   isJobRunning = true;
   lastJobStartedAt = new Date();
   try {
-    await syncOneUnit(org);
+    // Sincronização manual por unidade: usar 13 meses
+    await syncOneUnit(org, getDateRange13Months());
   } finally {
     isJobRunning = false;
   }
@@ -139,7 +153,7 @@ async function syncOneUnit(org: {
   nome: string;
   apiUnidadeId: string | null;
   apiHash: string | null;
-}): Promise<void> {
+}, range?: { inicio: string; fim: string }): Promise<void> {
   const status = syncStatusMap.get(org.id);
   if (status) {
     status.status = "running";
@@ -147,7 +161,7 @@ async function syncOneUnit(org: {
   }
 
   const t0 = Date.now();
-  const { inicio, fim } = getDateRange();
+  const { inicio, fim } = range ?? getDateRange();
 
   try {
     const result = await syncVendas(
@@ -418,8 +432,10 @@ export async function runAutoSync(): Promise<void> {if (isJobRunning) {
       }
     }
 
-    // Executar todas em paralelo
-    await Promise.allSettled(activeOrgs.map((org: typeof activeOrgs[number]) => syncOneUnit(org)));
+    // Executar todas em paralelo com alcance de 13 meses
+    const range13 = getDateRange13Months();
+    console.log(`[autoSync] Alcance: ${range13.inicio} → ${range13.fim} (13 meses)`);
+    await Promise.allSettled(activeOrgs.map((org: typeof activeOrgs[number]) => syncOneUnit(org, range13)));
 
     const allStatuses = Array.from(syncStatusMap.values());
     const successCount = allStatuses.filter((s) => s.status === "success").length;
